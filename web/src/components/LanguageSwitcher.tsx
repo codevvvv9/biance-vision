@@ -45,6 +45,7 @@ export default function LanguageSwitcher(): JSX.Element {
       <button
         className={`icon-btn ${open ? 'active' : ''}`}
         title={t('lang.label')}
+        aria-label={t('lang.label')}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}

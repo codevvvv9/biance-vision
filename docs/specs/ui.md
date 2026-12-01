@@ -27,6 +27,31 @@
 - 持仓/报价录入、关联与结算使用已有真实接口；不展示尚无后端支持的附件和思考模式控件。沿用模型/概率/EV 不可用、证据不足与 1w 研究模式提示。
 - 仅靠近消息底部时自动跟随内容增长；阅读历史时显示回到底部。抽屉和弹窗支持 Escape、焦点约束与焦点返回；场景标签支持左右/Home/End 键；遵循 reduced-motion。
 
+## PakePlus Android 与移动端（2026-11-29）
+
+状态：`implemented`（Web 自动化与云端 APK 构建已完成；真实账号、生产部署和 Android 真机验收尚未完成，不升级为 `verified`）。
+
+- 小于 760px 时主顶栏使用显式两行 Grid（品牌与操作 / 独立导航），320px 下也不得新增第三行或让整个顶栏横向滚动。触屏主要操作目标至少 44×44 CSS px，switch 使用真实按钮盒而非向外扩张的伪元素热区；320px 宽、横屏、200% 缩放和软键盘下不得产生页面级横向溢出。
+- 视口使用 `viewport-fit=cover` 与动态 `dvh`；PakePlus 默认由原生 `safeArea=all` 管理系统栏，边缘固定元素才使用 CSS `env(safe-area-inset-*)`，不得重复计算 inset。
+- Alerts 六列规则表在手机改为规则卡；Market/Movers 保留二维表格自身横向滚动，滚动容器须可键盘聚焦并带可访问名称。旧版研究三标签统一 `max-width:759px`，支持左右/Home/End、roving tabindex 和图表恢复；证据 tabpanel 在首个 run 前也存在并展示明确空态，`aria-controls` 不得悬空；新版保留全屏资料层。
+- Brooks 信号术语 tooltip 通过 Portal 渲染到 `body`，按视口空间上下翻转并跟随滚动，不能被祖先滚动容器裁剪。芯片点击可重复开关；键盘 `:focus-visible` 打开、失焦关闭，信号其他区域仍只定位 K 线。
+- 通知适配层优先识别 PakePlus `window.JsBridge`，普通浏览器使用 Web Notification，两者不得同时发送。权限只能在用户点击后请求，拒绝/撤销后展示真实状态并提供设置入口。原生状态须区分运行时权限、应用总开关和 channel importance；channel 启动即创建，是否请求过/曾获得权限须持久化，WebView 重启后直接得到正确 default/denied/granted。
+- 原生权限请求使用 `randomUUID`、`getRandomValues`、时间随机串三级 ID 回退，30 秒内未回调必须清理 Map/定时器并收敛为 denied；页面重载、旧 WebView 或无回调不得让按钮永久 busy。
+- 同一 `AlertEntry.id` 在 WS、历史补拉、页面恢复与重启后最多通知一次。首次历史只建立游标；本地内存和持久化游标均最多 200 条，存储不可用时退化为当前页面内去重。断线补拉可逐条发送系统通知，但 Toast 与提示音只聚合一次，避免通知风暴。
+- 原生通知点击打开 `/alerts?symbol=...`，仅接受服务端规则允许的交易对格式；冷/热启动都不得注入任意 URL。
+- PakePlus-Android 顶层加载线上 HTTPS 页面，不打包本地 `dist`。原生本地通知不等于远程推送：只覆盖前台及后台进程存活；进程被杀后仅现有 Webhook 可提供进程外提醒，不包含 FCM、厂商通道或常驻服务。
+- 现有全局规则/历史/Webhook 与 GeoIP/Origin 策略保持不变。构建与真机证据见 `docs/references/mobile-android-qa.md`。
+
+### 全站移动端补充（2026-11-30）
+
+状态：`implemented`。受控浏览器专项已覆盖；真实账号、生产部署和 Android 真机验收未完成，不升级为 `verified`。
+
+- 官网以 `pagePaths` 自动枚举三种语言的 54 个公开路由，逐页检查 320/360/412px、844px 横屏、422px 的 200% 缩放等效视口与可见元素边界；不能只用被 `overflow: clip` 影响的文档宽度判断无裁切。公开页主要触控目标至少 44×44 CSS px，编辑控件字号至少 16px。导航在小于 900px 时使用可滚动菜单，支持 Escape、焦点返回、外部点击关闭与桌面断点重置；桌面语言菜单独立支持 Escape/外部点击关闭及焦点返回。小屏首页结论卡移到图下，不与风险按钮重叠。
+- 用户端可见可编辑控件在触屏下字号至少 16px，覆盖 Dashboard 搜索、数字阈值、两套研究输入与 AI 输入。Market/Movers 与 Admin 一样只在表格真实横向溢出时添加区域语义和 Tab 停靠点，非溢出时不得保留无效焦点。200% 缩放使用等效 CSS 视口验收，不以 `body.style.zoom` 代替浏览器缩放。
+- Admin 十个路由、登录和主要业务弹层使用响应式主题：小屏控件至少 44px、表单输入至少 16px。弹层样式必须显式覆盖独立 `#admin-overlays` 容器；从移动导航打开 AI 配置前先收起导航。宽表只在自身容器横向滚动，溢出时自动获得可访问名称、`role=region` 与 `tabindex=0`，无溢出时不增加 Tab 停靠点。速度滑杆整条轨道至少 44px，switch 扩大后把手仍居中；路由错误页的长 URL 必须换行。粘性顶栏用自身 padding 覆盖顶部安全区，不能用 `top` 留出无背景间隙；通过 CDP 安全区模拟验收。
+- 注册页长链接允许换行且触控可达。ResearchGate 的卡片、按钮和横幅统一使用已有 `--line` 边框，门禁操作至少 44px。GeoIP 403 由真实 Fastify 拦截响应验收，具备 `viewport-fit=cover`、`100dvh`、安全区和至少 44px 的操作按钮。用户端与 Admin 均以真实 chunk 加载失败验证错误页和重试恢复。
+- 自动验收位于 `website/tests/browser/mobile-site.spec.ts`、`web/tests/admin/mobile.spec.ts`、`scripts/qa/mobile-ui.mjs` 与 `web/tests/geo-mobile-check.ts`；旧有用户路由、双研究 UI 和通知行为不得回退。上述检查使用受控接口，不替代真实服务、屏幕阅读器或设备验收。
+
 > 复审修复（2026-10-13 晚，R5/F6 前端）：(1) 冻结视图下快照输入包不可读时，图表下方显示琥珀警告「快照不可复现：…（非原始输入）」（`useResearchCandles` 返回 source/fallbackReason，不再静默回退实时库）；正常读取输入包时快照行标注「输入包数据」。(2) 持仓确认卡字段不齐（card.complete===false）时确认按钮禁用并显示缺失槽位提示，补齐路径为对话内续聊（服务端草稿合并）。
 
 > 追加修复（2026-10-13 下午）：(1) 顶栏「研究场景 + 市场」两个下拉合并为单一「场景」下拉（现货 / USDT 永续 / 事件合约），对齐下方决策行——现货 = teaching 产品 + spot 行情（纯结构研究，无持仓/费用/强平表单），永续/事件固定 usdm_perp 行情；原「教学研究」选项移除（概念与方向研究仍由对话意图路由自动进入 teaching）。(2) 悬浮助手运行气泡补「重新发起（相同标的与期限）」一键重试：以该 run 自身的 product/symbol/marketType/horizon + 会话内最近一条用户消息重新 POST（助手无顶栏上下文，不携带持仓/报价引用）。(3) 服务端 PATCH /conversations/:id/context 清理 confirmPositionDraft 死分支（实际落库路径只有 positionDraft+confirm 一条）。(4) `/research?run=:id` 消费改为监听 searchParams 变化（浏览器实测发现：助手是全局浮层，跳转是同路由参数变化、ResearchPage 不重挂载，原 mount-only 写法在已停留在 /research 时点击「在研究工作台打开」无效）；同一 runId 去重不重开。

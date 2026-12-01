@@ -55,6 +55,14 @@
   .sub { font-size: 11px; }
   .rank { font-size: 17px; }
   .meaning { font-size: 11px; }
+  .fsBtn { width: 44px; height: 44px; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); }
+  .primaryBtn { min-height: 44px; }
+  .ghostLink { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (max-width: 899px), (pointer: coarse) {
+  .fsBtn { width: 44px; height: 44px; }
+  .primaryBtn { min-height: 44px; }
+  .ghostLink { display: inline-flex; align-items: center; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .primaryBtn { transition: none; }

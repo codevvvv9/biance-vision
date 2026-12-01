@@ -158,6 +158,7 @@
 .mono {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .pre {
   font-family: var(--mono);
@@ -327,4 +328,48 @@
   border: 1px solid var(--line);
   padding: 6px 10px;
   text-align: start;
+}
+
+.routeError { min-width: 0; max-width: 100%; padding: 32px 16px; }
+.routeError :global(.ant-result-title), .routeError :global(.ant-result-subtitle) { max-width: 100%; overflow-wrap: anywhere; }
+
+.app :global(.hero-game-risk-row) { display: flex; align-items: flex-start; gap: 8px; }
+.app :global(.hero-game-risk-row > .ant-input) { flex: 1; min-width: 0; }
+.app :global(.hero-game-risk-row > .hero-game-risk-glyph) { flex: 0 0 64px; }
+.app :global(.hero-game-risk-row > .ant-btn) { flex-shrink: 0; }
+.app :global(.ant-table-content:focus-visible), :global(#admin-overlays) :global(.ant-table-content:focus-visible) { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+@media (max-width: 767px), (pointer: coarse) {
+  .app :global(.hero-game-risk-row) { flex-wrap: wrap; }
+  .app :global(.hero-game-risk-row > .ant-input) { flex-basis: calc(50% - 4px); min-width: 140px; }
+  .app :global(.ant-btn), :global(#admin-overlays) :global(.ant-btn) { min-height: 44px; }
+  .app :global(.ant-btn-icon-only), :global(#admin-overlays) :global(.ant-btn-icon-only) { min-width: 44px; }
+  .app :global(.ant-input), :global(#admin-overlays) :global(.ant-input),
+  .app :global(.ant-input-affix-wrapper), :global(#admin-overlays) :global(.ant-input-affix-wrapper),
+  .app :global(.ant-input-number), :global(#admin-overlays) :global(.ant-input-number) { min-height: 44px; font-size: 16px; }
+  .app :global(.ant-input-affix-wrapper .ant-input), :global(#admin-overlays) :global(.ant-input-affix-wrapper .ant-input) { min-height: 40px; }
+  .app :global(.ant-input-password-icon), :global(#admin-overlays) :global(.ant-input-password-icon) { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-inline-end: -10px; }
+  .app :global(.ant-slider-horizontal), :global(#admin-overlays) :global(.ant-slider-horizontal) { height: 44px; padding-block: 20px; margin-block: 0; }
+  .app :global(.ant-slider-horizontal .ant-slider-handle), :global(#admin-overlays) :global(.ant-slider-horizontal .ant-slider-handle) { inset-block-start: 50%; transform: translateY(-50%); }
+  .app :global(.ant-slider-horizontal .ant-slider-step), :global(#admin-overlays) :global(.ant-slider-horizontal .ant-slider-step) { inset-block-start: 20px; }
+  .app :global(.ant-slider-horizontal .ant-slider-mark), :global(#admin-overlays) :global(.ant-slider-horizontal .ant-slider-mark) { inset-block-start: calc(50% + 10px); }
+  .app :global(.ant-select-selector), :global(#admin-overlays) :global(.ant-select-selector) { min-height: 44px !important; font-size: 16px; }
+  .app :global(.ant-tabs .ant-tabs-tab), :global(#admin-overlays) :global(.ant-tabs .ant-tabs-tab) { min-width: 44px; min-height: 44px; }
+  .app :global(.ant-typography-copy), :global(#admin-overlays) :global(.ant-typography-copy) { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+  .app :global(.ant-pagination-item), :global(#admin-overlays) :global(.ant-pagination-item),
+  .app :global(.ant-pagination-item-link), :global(#admin-overlays) :global(.ant-pagination-item-link) { min-width: 44px; min-height: 44px; }
+  .app :global(.ant-pagination-item), :global(#admin-overlays) :global(.ant-pagination-item) { line-height: 42px; }
+  .app :global(.ant-switch), :global(#admin-overlays) :global(.ant-switch) { height: 44px; border-block: 11px solid transparent; background-clip: padding-box; }
+  .app :global(.ant-checkbox-wrapper), :global(#admin-overlays) :global(.ant-checkbox-wrapper),
+  .app :global(.ant-radio-wrapper), :global(#admin-overlays) :global(.ant-radio-wrapper) { align-items: center; min-width: 44px; min-height: 44px; }
+  :global(#admin-overlays) :global(.ant-modal-close), :global(#admin-overlays) :global(.ant-drawer-close) { width: 44px; height: 44px; }
+  :global(#admin-overlays) :global(.ant-select-item), :global(#admin-overlays) :global(.ant-dropdown-menu-item) { min-height: 44px; }
+  :global(#admin-overlays) :global(.ant-modal) { max-width: calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
+  :global(#admin-overlays) :global(.ant-drawer-content-wrapper) { max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
+  :global(#admin-overlays) :global(.ant-drawer-body) { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .header { top: 0; height: calc(64px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 16px !important; }
+  .side { top: env(safe-area-inset-top, 0px); height: calc(100dvh - env(safe-area-inset-top, 0px)); }
+  .content { padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
+  .login { padding-top: max(24px, env(safe-area-inset-top, 0px)); padding-bottom: max(24px, env(safe-area-inset-bottom, 0px)); }
+  .loginLanguage { top: max(24px, env(safe-area-inset-top, 0px)); right: max(24px, env(safe-area-inset-right, 0px)); }
 }

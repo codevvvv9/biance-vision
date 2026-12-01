@@ -116,7 +116,7 @@ export function Dropdown<T extends string | number>(props: {
       <button
         type="button"
         className="dd-button"
-        style={{ minWidth: `${buttonMinWidth}ch` }}
+        style={{ minWidth: `min(${buttonMinWidth}ch, 100%)` }}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-activedescendant={open ? activeId : undefined}
