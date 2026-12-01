@@ -127,6 +127,7 @@ export function DuckHero({ locale }: { locale: Locale }) {
   return <section ref={root} className={styles.scene} aria-label={text(locale, 'DuckStrat: from risk to research', 'DuckStrat：从识别风险到研究判断', 'DuckStrat：從識別風險到研究判斷')} data-playback={playback} data-phase={phase} data-enhanced={enhanced}>
     <div className={styles.heading}><span className={styles.eyebrow}>THE DUCKSTRAT WAY</span><span className={styles.sceneIndex}>01 — 03</span></div>
     <div ref={field} className={styles.field} onPointerMove={senseRisk} onPointerLeave={resetOffset}>
+      <div className={styles.plot}>
       <LazyMotion features={loadFeatures} strict>
         <svg className={styles.map} viewBox="0 0 560 360" width="560" height="360" fill="none" role="img" aria-labelledby={`${id}-title ${id}-desc`}>
           <title id={`${id}-title`}>{text(locale, 'A duck navigating risk toward evidence', '小黄鸭绕过风险，走向有依据的判断', '小黃鴨繞過風險，走向有依據的判斷')}</title>
@@ -155,6 +156,7 @@ export function DuckHero({ locale }: { locale: Locale }) {
         if (returnTimer.current) clearTimeout(returnTimer.current)
         returnTimer.current = setTimeout(resetOffset, 1400)
       }}><span aria-hidden="true">{['≈', '!', '?'][index]}</span>{text(locale, en, zh, tw)}<span className={styles.riskArrow} aria-hidden="true">↗</span></button>)}
+      </div>
       <div className={styles.conclusion}><span className={styles.cardEyebrow}>{text(locale, 'A CONDITIONAL VIEW', '有条件的研究判断', '有條件的研究判斷')}</span><strong>{text(locale, 'Evidence, before action.', '行动之前，先看依据。', '行動之前，先看依據。')}</strong><ul>{[[ 'Conditions', '成立条件', '成立條件' ],[ 'Counterevidence', '反对证据', '反對證據' ],[ 'Invalidation', '失效条件', '失效條件' ]].map(([en, zh, tw]) => <li key={en}><span aria-hidden="true">✓</span>{text(locale, en, zh, tw)}</li>)}</ul></div>
     </div>
     <div className={styles.caption}><p id={`${id}-feedback`} role="status">{activeRisk === null ? text(locale, 'A nimble duck. A considered strategy.', '灵活地避开陷阱，审慎地形成策略。', '靈活地避開陷阱，審慎地形成策略。') : text(locale, risks[activeRisk][2], risks[activeRisk][3], risks[activeRisk][5])}</p><span>{text(locale, 'Hover or tap a risk to explore', '靠近或点击风险标签，看看它的反应', '靠近或點選風險標籤，看看它的反應')}</span></div>

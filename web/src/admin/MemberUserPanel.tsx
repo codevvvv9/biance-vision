@@ -132,6 +132,7 @@ export function MemberUserPanel({
             rowKey="id"
             pagination={false}
             dataSource={[...(s.current ? [s.current] : []), ...s.upcoming]}
+            scroll={{ x: 640 }}
             columns={[
               {
                 title: L('currentScheduled'),
@@ -287,6 +288,7 @@ export function MemberUserPanel({
             size="small"
             rowKey="id"
             dataSource={detail.data?.history ?? []}
+            scroll={{ x: 860 }}
             columns={[
               {
                 title: L('plan'),

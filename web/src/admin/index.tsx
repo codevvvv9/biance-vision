@@ -17,6 +17,7 @@ import AdminShell from "./AdminLayout";
 const AiSettingsModal = lazy(() => import("./AiSettingsModal"));
 import { DirtyForms, useConfirmDiscard } from "./ui/forms";
 import { useAdminText } from "./ui/text";
+import styles from "./ui/admin.module.css";
 function AdminFrame(): JSX.Element {
   const { user, logout } = useAuth();
   const { t } = useTranslation("admin");
@@ -86,6 +87,7 @@ function RouteError(): JSX.Element {
   const text = useAdminText();
   return (
     <Result
+      className={styles.routeError}
       status="error"
       title={text("pageFailed")}
       subTitle={error instanceof Error ? error.message : undefined}

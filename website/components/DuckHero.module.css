@@ -4,6 +4,7 @@
 .eyebrow { color: #e8cb77; }
 .sceneIndex { color: #75858f; }
 .field { position: relative; width: 100%; aspect-ratio: 560 / 360; margin: 6px 0 0; }
+.plot { display: contents; }
 .map { display: block; width: 100%; height: auto; overflow: visible; }
 .mascot { transform-origin: 0 0; }
 .risk { position: absolute; display: flex; align-items: center; gap: 9px; min-height: 38px; max-width: 58%; padding: 8px 11px; color: #bac6cd; background: #16202a; border: 1px solid #bccad22b; border-radius: 7px; font-size: 12px; line-height: 1.4; white-space: nowrap; transition: border-color .2s, background .2s; }
@@ -37,8 +38,11 @@
 .meaning strong:not(:first-child) { margin-left: 9px; }
 @media (max-width: 600px) {
   .scene { padding: 18px 15px 15px; border-radius: 12px; }
-  .risk { min-height: 34px; padding: 6px 8px; gap: 5px; font-size: 11px; }
-  .risk1 { left: 44%; top: 7%; }
+  .field { aspect-ratio: 4 / 3; }
+  .risk { min-height: 44px; padding: 6px 8px; gap: 5px; font-size: 11px; }
+  .risk0 { top: 22%; }
+  .risk1 { left: 44%; top: 4%; }
+  .controls button { width: 44px; height: 44px; }
   .riskArrow { display: none; }
   .conclusion { padding: 9px; width: 45%; bottom: 5%; }
   .cardEyebrow { font-size: 9px; letter-spacing: .7px; }
@@ -48,6 +52,17 @@
   .caption { margin-top: 10px; }
   .steps li { font-size: 9px; }
   .meaning { font-size: 11px; }
+}
+@media (max-width: 420px) {
+  .field { aspect-ratio: auto; display: flex; flex-direction: column; gap: 8px; }
+  .plot { position: relative; display: block; aspect-ratio: 4 / 3; }
+  .map { height: 100%; }
+  .risk0 { top: 30%; }
+  .conclusion { position: relative; right: auto; bottom: auto; width: 100%; }
+}
+@media (max-width: 899px), (pointer: coarse) {
+  .risk { min-height: 44px; }
+  .controls button { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .risk { transition: none; }

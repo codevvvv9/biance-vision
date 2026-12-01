@@ -1,6 +1,6 @@
 import { brand } from '@biance/brand/identity'
 import type { ReactNode } from 'react'
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { notFound } from 'next/navigation'
 import { isLocale, localeMeta, locales, publicOrigin, text } from '@/lib/site'
 import { Header } from '@/components/Header'
@@ -10,6 +10,7 @@ import '../globals.css'
 import styles from '../site.module.css'
 
 export const dynamicParams = false
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#090e17' }
 export function generateStaticParams() { return locales.map(locale => ({ locale })) }
 export const metadata: Metadata = {
   metadataBase: new URL(publicOrigin()),

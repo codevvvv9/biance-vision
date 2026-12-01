@@ -129,6 +129,7 @@ export default function AdminQueuesPage(): JSX.Element {
           dataSource={resource.data?.queues ?? []}
           columns={columns}
           pagination={false}
+          scroll={{ x: 860 }}
         />
       </Card>
     </div>

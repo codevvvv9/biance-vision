@@ -12,6 +12,7 @@ body {
 }
 body {
   background: var(--bg-0);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   color: var(--text);
   font: 14px/1.5 var(--sans);
   min-height: 100dvh;

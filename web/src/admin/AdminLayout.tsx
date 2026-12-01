@@ -24,6 +24,7 @@ import { Brand } from "./ui/Brand";
 import { Language } from "./ui/Language";
 import { useAdminText } from "./ui/text";
 import styles from "./ui/admin.module.css";
+import { useAccessibleTables } from "./ui/useAccessibleTables";
 export interface AdminNavigationItem {
   id: string;
   href: string;
@@ -59,6 +60,7 @@ export default function AdminShell({
   const toggleRef = useRef<HTMLElement | null>(null);
   const { t } = useTranslation("admin");
   const text = useAdminText();
+  useAccessibleTables();
   useEffect(() => setCollapsed(!screens.xl), [screens.xl]);
   const compact = collapsed && !mobile;
   const menu = (
@@ -82,7 +84,10 @@ export default function AdminShell({
           block
           aria-label={text("aiSettings")}
           icon={<SettingOutlined />}
-          onClick={onAiSettings}
+          onClick={() => {
+            setOpen(false);
+            onAiSettings();
+          }}
         >
           {!compact && text("aiSettings")}
         </Button>

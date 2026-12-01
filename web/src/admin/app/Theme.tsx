@@ -1,4 +1,4 @@
-import { App, ConfigProvider, theme } from "antd";
+import { App, ConfigProvider, Grid, theme } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import enUS from "antd/locale/en_US";
 import { useTranslation } from "react-i18next";
@@ -7,6 +7,8 @@ import styles from "../ui/admin.module.css";
 /** All overlays and imperative feedback share this app's context. */
 export function AdminTheme({ children }: { children: ReactNode }): JSX.Element {
   const { i18n } = useTranslation();
+  const screens = Grid.useBreakpoint();
+  const compact = screens.md === false;
   const [reduced, setReduced] = useState(
     () => matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
@@ -33,11 +35,11 @@ export function AdminTheme({ children }: { children: ReactNode }): JSX.Element {
       colorWarning: read("--amber"),
       fontFamily: read("--sans"),
       borderRadius: 8,
-      controlHeight: 36,
-      fontSize: 14,
+      controlHeight: compact ? 44 : 36,
+      fontSize: compact ? 16 : 14,
       motion: !reduced,
     };
-  }, [reduced]);
+  }, [reduced, compact]);
   return (
     <ConfigProvider
       button={{ autoInsertSpace: false }}
