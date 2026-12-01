@@ -231,7 +231,6 @@
 .site :global(.footer-links svg) { width: 12px; }
 .site :global(.footer-bottom) { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; border-top: 1px solid #bed8ef0c; padding: 23px 0; color: #4c6476; font-size: 11px; }
 .site :global(.footer-bottom p) { font-size: 11px; color: #4c6476; }
-.site :global(.footer-note) { margin-left: auto; font: 10px monospace; letter-spacing: 1.5px; }
 .site :global(.page-intro) { padding-top: 75px; padding-bottom: 55px; }
 .site :global(.breadcrumb) { display: flex; gap: 12px; font: 11px monospace; letter-spacing: 1.4px; color: #6c9f91; }
 .site :global(.breadcrumb > span) { color: #3f5569; }
@@ -450,7 +449,6 @@
   .site :global(.footer-top p) { margin-top: 13px; }
   .site :global(.footer-bottom) { gap: 10px; font-size: 10px; padding-block: 20px; }
   .site :global(.footer-bottom p) { width: 100%; font-size: 10px; }
-  .site :global(.footer-note) { display: none; }
   .site :global(.page-intro) { padding-top: 45px; padding-bottom: 36px; }
   .site :global(.breadcrumb) { font-size: 10px; letter-spacing: .9px; flex-wrap: wrap; }
   .site :global(.page-intro h1) { font-size: 41px; letter-spacing: -1.3px; margin-top: 25px; }
