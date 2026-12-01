@@ -1,3 +1,5 @@
+import type { AlertEntry } from './types'
+
 let audioCtx: AudioContext | null = null
 
 /** 预警提示音（WebAudio 合成，无音频资源依赖） */
@@ -28,12 +30,107 @@ export function beep(): void {
 
 export type NotificationPermissionState = NotificationPermission | 'unsupported'
 
+interface PakePlusNotificationBridge {
+  isApp: () => boolean
+  areNotificationsEnabled?: () => boolean
+  notificationPermissionState?: () => NotificationPermissionState
+  requestNotificationPermission?: (requestId: string) => void
+  showNotification?: (id: string, title: string, body: string, symbol: string) => void
+  openNotificationSettings?: () => void
+}
+
+interface PakePlusWindow extends Window {
+  JsBridge?: PakePlusNotificationBridge
+  __bvNotificationPermissionResult?: (requestId: string, granted: boolean) => void
+}
+
+interface PendingNativeRequest {
+  resolve: (state: NotificationPermissionState) => void
+  timeout: ReturnType<typeof setTimeout>
+}
+
+const pendingNativeRequests = new Map<string, PendingNativeRequest>()
+const NATIVE_PERMISSION_TIMEOUT_MS = 30_000
+let nativePermissionState: NotificationPermissionState = 'default'
+
+function nativeBridge(): PakePlusNotificationBridge | null {
+  if (typeof window === 'undefined') return null
+  const bridge = (window as PakePlusWindow).JsBridge
+  if (!bridge || typeof bridge.isApp !== 'function') return null
+  try {
+    return bridge.isApp() ? bridge : null
+  } catch {
+    return null
+  }
+}
+
+function settleNativePermissionRequest(requestId: string, state: NotificationPermissionState): void {
+  const pending = pendingNativeRequests.get(requestId)
+  if (!pending) return
+  clearTimeout(pending.timeout)
+  pendingNativeRequests.delete(requestId)
+  nativePermissionState = state
+  pending.resolve(state)
+}
+
+function createNotificationRequestId(): string {
+  const cryptoApi = globalThis.crypto
+  if (typeof cryptoApi?.randomUUID === 'function') return cryptoApi.randomUUID()
+  if (typeof cryptoApi?.getRandomValues === 'function') {
+    return [...cryptoApi.getRandomValues(new Uint32Array(4))]
+      .map((value) => value.toString(16).padStart(8, '0'))
+      .join('')
+  }
+  return `notification-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+}
+
 export function notificationState(): NotificationPermissionState {
+  const bridge = nativeBridge()
+  if (bridge) {
+    try {
+      if (typeof bridge.notificationPermissionState === 'function') {
+        const state = bridge.notificationPermissionState()
+        if (state === 'granted' || state === 'default' || state === 'denied') {
+          nativePermissionState = state
+          return state
+        }
+        return 'unsupported'
+      }
+      if (typeof bridge.areNotificationsEnabled !== 'function') return 'unsupported'
+      if (bridge.areNotificationsEnabled()) return 'granted'
+      return nativePermissionState === 'granted' ? 'denied' : nativePermissionState
+    } catch {
+      return 'unsupported'
+    }
+  }
   if (typeof Notification === 'undefined') return 'unsupported'
   return Notification.permission
 }
 
 export async function requestNotifications(): Promise<NotificationPermissionState> {
+  const bridge = nativeBridge()
+  if (bridge) {
+    if (notificationState() === 'granted') return 'granted'
+    if (typeof bridge.requestNotificationPermission !== 'function') return 'unsupported'
+    const requestId = createNotificationRequestId()
+    const appWindow = window as PakePlusWindow
+    appWindow.__bvNotificationPermissionResult = (id, granted) => {
+      settleNativePermissionRequest(id, granted ? 'granted' : 'denied')
+    }
+    const result = new Promise<NotificationPermissionState>((resolve) => {
+      const timeout = setTimeout(
+        () => settleNativePermissionRequest(requestId, 'denied'),
+        NATIVE_PERMISSION_TIMEOUT_MS,
+      )
+      pendingNativeRequests.set(requestId, { resolve, timeout })
+    })
+    try {
+      bridge.requestNotificationPermission(requestId)
+    } catch {
+      settleNativePermissionRequest(requestId, 'denied')
+    }
+    return result
+  }
   if (notificationState() !== 'default') return notificationState()
   try {
     return await Notification.requestPermission()
@@ -42,10 +139,39 @@ export async function requestNotifications(): Promise<NotificationPermissionStat
   }
 }
 
-export function sysNotify(title: string, body: string): void {
+export async function openNotificationSettings(): Promise<boolean> {
+  const bridge = nativeBridge()
+  if (!bridge || typeof bridge.openNotificationSettings !== 'function') return false
+  try {
+    bridge.openNotificationSettings()
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function sysNotify(
+  entry: Pick<AlertEntry, 'id' | 'symbol' | 'message'>,
+  options: { title?: string; href?: string } = {},
+): void {
+  const title = options.title ?? `${entry.symbol} 预警触发`
+  const bridge = nativeBridge()
+  if (bridge) {
+    if (notificationState() !== 'granted' || typeof bridge.showNotification !== 'function') return
+    try {
+      bridge.showNotification(entry.id, title, entry.message, entry.symbol)
+    } catch {
+      /* 原生通知失败不阻塞行情 */
+    }
+    return
+  }
   if (notificationState() !== 'granted') return
   try {
-    new Notification(title, { body, tag: title })
+    const notification = new Notification(title, { body: entry.message, tag: entry.id })
+    notification.onclick = () => {
+      window.focus()
+      window.location.assign(options.href ?? `/alerts?symbol=${encodeURIComponent(entry.symbol)}`)
+    }
   } catch {
     /* noop */
   }

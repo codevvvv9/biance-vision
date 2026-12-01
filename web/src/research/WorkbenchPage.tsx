@@ -2,7 +2,7 @@ import { brand } from '@biance/brand/identity'
 import { websiteLocale as websiteLocaleOf } from '@biance/shared-ui'
 import { MembershipCard, useMembershipState } from '../membership/Membership'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import type { CSSProperties, RefObject } from 'react'
+import type { CSSProperties } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { EventQuote, Position, ResearchRun } from 'biance-vision-brooks'
@@ -14,6 +14,7 @@ import { api } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { Logo } from '../components/Header'
 import MiniMarkdown from '../components/MiniMarkdown'
+import NotificationButton from '../components/NotificationButton'
 import CitationBadges from './CitationBadges'
 import { MessageTranslate } from './MessageTranslate'
 import { PositionForm, QuoteForm } from './ResearchForms'
@@ -32,6 +33,8 @@ import { ResearchGate } from './ResearchGate'
 import { useResearchConversation } from './useResearchConversation'
 import type { ConversationContextSync } from './useResearchConversation'
 import { useResearchRun } from './useResearchRun'
+import { useLayerFocus } from '../hooks/useLayerFocus'
+import { RESEARCH_CHART_INTERVAL } from './chartInterval'
 import './workbench.css'
 
 const WorkbenchChart = lazy(() => import('./WorkbenchChart'))
@@ -87,26 +90,6 @@ function useCompact(): boolean {
   return compact
 }
 /** Escape closes every layer; modal layers additionally contain focus and return it to their trigger. */
-function useLayerFocus(ref: RefObject<HTMLElement>, open: boolean, modal: boolean, close: () => void): void {
-  const closeRef = useRef(close); closeRef.current = close
-  useEffect(() => {
-    if (!open) return
-    const previous = document.activeElement as HTMLElement | null
-    const root = ref.current
-    if (modal) root?.focus()
-    const keydown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); return }
-      if (!modal || e.key !== 'Tab' || !root) return
-      const nodes = [...root.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]')].filter(n => n.getClientRects().length > 0)
-      const first = nodes[0], last = nodes[nodes.length - 1]
-      if (!first) { e.preventDefault(); return }
-      if (e.shiftKey && (document.activeElement === first || document.activeElement === root)) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && (document.activeElement === last || document.activeElement === root)) { e.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', keydown)
-    return () => { document.removeEventListener('keydown', keydown); if (previous?.isConnected) previous.focus({ preventScroll: true }) }
-  }, [ref, open, modal])
-}
 
 export default function WorkbenchPage(): JSX.Element {
   // 门禁在最外层（ResearchGate）：权限未明确放行前 Content 不挂载，其 hooks
@@ -378,12 +361,12 @@ function WorkbenchContent({ readOnly }: { readOnly: boolean }): JSX.Element {
               onClick={() => { setNavOpen(false); nearBottom.current = true; updateUrl({ conversation: c.id, run: null }) }}>{c.title || t('research:wb.untitled')}</button></div>)}
         </>}
       </div>
-      <div className="wb-sidebar-foot"><nav aria-label={t('research:wb.otherWorkbench')}><Link to="/dashboard">◫ <span>{t('research:wb.markets')}</span></Link><a href={`/${websiteLocale}`}>↗ <span>{t('research:wb.websiteLink')}</span></a><Link to="/brooks">⌁ <span>{t('research:wb.priceAction')}</span></Link></nav>
+      <div className="wb-sidebar-foot"><nav aria-label={t('research:wb.otherWorkbench')}><Link to="/dashboard">◫ <span>{t('research:wb.markets')}</span></Link><a href={`/${websiteLocale}`}>↗ <span>{t('research:wb.websiteLink')}</span></a><Link to="/brooks">⌁ <span>{t('research:wb.priceAction')}</span></Link>{user && <Link to={`/alerts?tab=structure&symbol=${encodeURIComponent(symbol)}&marketType=${context.marketType}&interval=${RESEARCH_CHART_INTERVAL[horizon]}`} aria-label={t('alerts:structure.title')}>◉ <span>{t('alerts:structure.title')}</span></Link>}</nav>
         <div className="wb-account">{user ? <><span className="wb-avatar">{user.username.slice(0, 1).toUpperCase()}</span><span className="wb-account-name">{user.username}</span><button onClick={() => void logout()} aria-label={t('research:wb.logoutAria')}>{t('research:wb.logout')}</button></> : <button className="wb-login" onClick={login}><span className="wb-avatar">↗</span><span>{t('research:wb.login')}</span></button>}</div>
       </div>
     </aside>
     <main className="wb-main">
-      <header className="wb-top"><button className="wb-icon wb-mobile-menu" aria-label={t('research:wb.openNavAria')} onClick={() => setNavOpen(true)}>☷</button><div className="wb-title">{title}<span>{t('research:wb.workbenchTitle')} <em>DEV</em></span></div><UiModeSwitch disabled={conv.busy || conv.cardBusy !== null || retryBusy} conversationId={conv.convId ?? selectedConversation} runId={run?.id ?? selectedRun} /></header>
+      <header className="wb-top"><button className="wb-icon wb-mobile-menu" aria-label={t('research:wb.openNavAria')} onClick={() => setNavOpen(true)}>☷</button><div className="wb-title">{title}<span>{t('research:wb.workbenchTitle')} <em>DEV</em></span></div><NotificationButton /><UiModeSwitch disabled={conv.busy || conv.cardBusy !== null || retryBusy} conversationId={conv.convId ?? selectedConversation} runId={run?.id ?? selectedRun} /></header>
       <nav className="wb-mobile-views" aria-label={t('research:wb.viewsAria')}>{(['chart', 'chat', 'evidence'] as const).map(v => <button key={v} aria-pressed={v === 'chat' ? panel === null : panel === v} onClick={() => v === 'chat' ? setPanel(null) : openPanel(v)}>{v === 'chart' ? t('research:main.tabChart') : v === 'chat' ? t('research:main.tabChat') : t('research:main.tabEvidence')}</button>)}</nav>
       <div className={`wb-chat-area ${welcome ? 'is-welcome' : ''}`}>
         <div className="wb-log" ref={logRef} tabIndex={0} aria-label={t('research:wb.researchChatAria')}

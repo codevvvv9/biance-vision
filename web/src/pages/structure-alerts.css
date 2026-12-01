@@ -1,0 +1,93 @@
+.alert-tabs,
+.structure-alerts {
+  width: min(1120px, calc(100% - 24px));
+  margin-inline: auto;
+}
+
+.alert-tabs {
+  display: flex;
+  gap: 8px;
+  margin-block: 12px;
+}
+
+.alert-tabs [aria-current='page'] {
+  color: var(--cyan);
+  border-color: var(--cyan);
+}
+
+.structure-alerts {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 24px;
+}
+
+.structure-alert-panel,
+.structure-alert-detail {
+  padding: clamp(14px, 3vw, 22px);
+  min-width: 0;
+}
+
+.structure-alerts h2 { margin: 0 0 10px; }
+.structure-alerts p { margin: 6px 0; }
+.structure-alert-form,
+.structure-webhook-form { display: grid; gap: 12px; margin-top: 12px; }
+
+.structure-alert-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 12px;
+}
+
+.structure-alert-fields label { display: grid; gap: 6px; }
+
+.structure-alerts input:not([type='checkbox']),
+.structure-alerts select {
+  background: var(--bg-1);
+  color: inherit;
+  border: 1px solid var(--line, #38414b);
+  border-radius: 6px;
+  min-height: 38px;
+  padding: 6px 9px;
+  width: 100%;
+}
+.structure-alerts input[type='checkbox'] { accent-color: var(--cyan); }
+
+.structure-alert-choices {
+  border: 1px solid var(--line, #38414b);
+  border-radius: 8px;
+  margin: 0;
+  min-width: 0;
+  padding: 6px 10px;
+}
+
+.structure-alert-choices > div,
+.structure-alert-actions,
+.structure-alert-periods {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.structure-alert-choices label { display: flex; align-items: center; gap: 6px; min-height: 34px; }
+.structure-alert-list { list-style: none; padding: 0; margin: 0; }
+.structure-alert-list > li,
+.structure-alert-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+.structure-alert-list > li { padding: 12px 0; border-top: 1px solid var(--line, #38414b); }
+.structure-alert-periods span {
+  padding: 4px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--line, #38414b);
+  font-size: .85em;
+}
+.structure-alert-evidence { display: flex; flex-wrap: wrap; gap: 16px; }
+.structure-alert-evidence dt { font-size: .85em; }
+.structure-alert-evidence dd { margin: 4px 0 0; }
+.structure-alert-chart { min-width: 0; }
+.structure-alert-error { color: var(--down); }

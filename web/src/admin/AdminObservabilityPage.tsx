@@ -23,6 +23,17 @@ interface Overview {
   sink: { queueItems: number; dropped: number; lastFlushAt: number | null; lastErrorAt: number | null }
   inbox: { recent15m: number; total: number }
   errorGroups: { recent15m: number; open: number }
+  structureAlerts?: {
+    events24h: number
+    avgLatencyMs: number
+    maxLatencyMs: number
+    periodStatus: { monitoring: number; waitingClose: number; waitingGap: number; insufficientData: number }
+    oldestEvaluatedAt: number | null
+    pendingDeliveries: number
+    failedDeliveries: number
+    oldestPendingAt: number | null
+    maxDeliveryAttempts: number
+  }
   observedAt: string
 }
 
@@ -178,6 +189,37 @@ export default function AdminObservabilityPage() {
         )}
       </Card>
 
+      {overview?.structureAlerts && (
+        <Card title={t("observability.structureAlerts")}>
+          <div className={styles.grid}>
+            <Statistic title={t("observability.structureEvents24h")} value={overview.structureAlerts.events24h} />
+            <Statistic
+              title={t("observability.structureLatency")}
+              value={`${overview.structureAlerts.avgLatencyMs} / ${overview.structureAlerts.maxLatencyMs} ms`}
+            />
+            <Statistic
+              title={t("observability.structurePeriods")}
+              value={[
+                overview.structureAlerts.periodStatus.monitoring,
+                overview.structureAlerts.periodStatus.waitingClose,
+                overview.structureAlerts.periodStatus.waitingGap,
+                overview.structureAlerts.periodStatus.insufficientData,
+              ].join(" / ")}
+            />
+            <Statistic
+              title={t("observability.structureDeliveries")}
+              value={`${overview.structureAlerts.pendingDeliveries} / ${overview.structureAlerts.failedDeliveries}`}
+            />
+            <Statistic title={t("observability.structureAttempts")} value={overview.structureAlerts.maxDeliveryAttempts} />
+          </div>
+          <Typography.Text type="secondary">
+            {t("observability.structureOldestEvaluation")}: {fmtTime(overview.structureAlerts.oldestEvaluatedAt)}
+            {" · "}
+            {t("observability.structureOldestPending")}: {fmtTime(overview.structureAlerts.oldestPendingAt)}
+          </Typography.Text>
+        </Card>
+      )}
+
       {/* P2b 预留的趋势位（v0.18.4 兑现）：HTTP 流量与延迟 24h；5 分钟自轮询 */}
       <Card title={t("ui.chartHttpTraffic")}>
         {httpChart === null ? (
@@ -198,6 +240,7 @@ export default function AdminObservabilityPage() {
             size="small"
             pagination={false}
             dataSource={alerts}
+            scroll={{ x: 860 }}
             columns={[
               { title: t("observability.rule"), dataIndex: "ruleKey", key: "rule", render: (v: string) => <span className={styles.mono}>{v}</span> },
               { title: t("observability.severity"), dataIndex: "severity", key: "severity", render: severityTag },
@@ -230,6 +273,7 @@ export default function AdminObservabilityPage() {
             size="small"
             pagination={false}
             dataSource={errors}
+            scroll={{ x: 680 }}
             columns={[
               {
                 title: t("observability.fingerprint"), dataIndex: "fingerprint", key: "fingerprint",
@@ -285,6 +329,7 @@ export default function AdminObservabilityPage() {
             size="small"
             pagination={false}
             dataSource={logs}
+            scroll={{ x: 980 }}
             columns={[
               { title: t("observability.time"), dataIndex: "receivedAt", key: "time", render: fmtTime },
               { title: t("observability.source"), dataIndex: "source", key: "source" },

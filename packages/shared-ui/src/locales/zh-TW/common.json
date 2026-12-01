@@ -4,6 +4,7 @@
   },
   "nav": {
     "overview": "大盤總覽",
+    "alerts": "預警中心",
     "priceAction": "價格行為",
     "research": "研究終端"
   },
@@ -15,7 +16,10 @@
   "header": {
     "notifyOn": "系統通知已開啟",
     "notifyEnable": "開啟系統通知",
-    "notifyBlocked": "通知被瀏覽器攔截",
+    "notifyBlocked": "通知未授權，請檢查通知設定",
+    "notifyUnsupported": "目前環境不支援系統通知",
+    "notifyBusy": "正在請求通知權限…",
+    "notifyBrowserGuide": "請在瀏覽器設定中找到本網站，將通知權限改為允許後重試。",
     "soundOn": "提示音：開",
     "soundOff": "提示音：關",
     "roleSuper": "超級管理員",

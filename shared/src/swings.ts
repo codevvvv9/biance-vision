@@ -184,11 +184,20 @@ export function swingSequenceText(zigzag: SwingPoint[], take = 6, locale: Shared
 }
 
 /** 结构判定：最近的高点标签与低点标签组合 */
-export function trendStructureText(zigzag: SwingPoint[], locale: SharedLocale = 'zh-CN'): string {
+function trendStructure(zigzag: SwingPoint[]): 'bull' | 'bear' | 'unformed' | 'ranging' {
   const lastHigh = [...zigzag].reverse().find((s) => s.kind === 'high')
   const lastLow = [...zigzag].reverse().find((s) => s.kind === 'low')
-  if (!lastHigh || !lastLow || lastHigh.label === '' || lastLow.label === '') return msg('structure.unformed', {}, locale)
-  if (lastHigh.label === 'HH' && lastLow.label === 'HL') return msg('structure.bull', {}, locale)
-  if (lastHigh.label === 'LH' && lastLow.label === 'LL') return msg('structure.bear', {}, locale)
-  return msg('structure.ranging', {}, locale)
+  if (!lastHigh || !lastLow || lastHigh.label === '' || lastLow.label === '') return 'unformed'
+  if (lastHigh.label === 'HH' && lastLow.label === 'HL') return 'bull'
+  if (lastHigh.label === 'LH' && lastLow.label === 'LL') return 'bear'
+  return 'ranging'
+}
+
+export function trendStructureText(zigzag: SwingPoint[], locale: SharedLocale = 'zh-CN'): string {
+  return msg(`structure.${trendStructure(zigzag)}`, {}, locale)
+}
+
+export function trendStructureDirection(zigzag: SwingPoint[]): 'bull' | 'bear' | 'neutral' {
+  const structure = trendStructure(zigzag)
+  return structure === 'bull' || structure === 'bear' ? structure : 'neutral'
 }

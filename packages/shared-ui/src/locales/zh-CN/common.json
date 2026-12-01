@@ -4,6 +4,7 @@
   },
   "nav": {
     "overview": "大盘总览",
+    "alerts": "预警中心",
     "priceAction": "价格行为",
     "research": "研究终端"
   },
@@ -15,7 +16,10 @@
   "header": {
     "notifyOn": "系统通知已开启",
     "notifyEnable": "开启系统通知",
-    "notifyBlocked": "通知被浏览器拦截",
+    "notifyBlocked": "通知未授权，请检查通知设置",
+    "notifyUnsupported": "当前环境不支持系统通知",
+    "notifyBusy": "正在请求通知权限…",
+    "notifyBrowserGuide": "请在浏览器设置中找到本网站，将通知权限改为允许后重试。",
     "soundOn": "提示音：开",
     "soundOff": "提示音：关",
     "roleSuper": "超级管理员",

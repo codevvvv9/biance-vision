@@ -23,6 +23,7 @@ const steps: Step[] = [
   { name: '安全专项门禁（security:gate-check）', cmd: 'pnpm security:gate-check' },
   { name: '结构引擎因果性（456 项）', cmd: 'pnpm brooks:causality' },
   { name: '结构引擎自测（36 项）', cmd: 'pnpm brooks:selftest' },
+  { name: '结构预警纯回放', cmd: 'pnpm structure:check' },
   { name: '产品计算锚点（30 项）', cmd: 'pnpm research:calc-check' },
   { name: '管理端域名门禁（35 项）', cmd: 'pnpm admin:gate-check' },
   { name: '错误码 i18n 自测（8 项）', cmd: 'pnpm errors:selftest' },
@@ -35,12 +36,15 @@ const steps: Step[] = [
   { name: '知识库权限底座（需 PG）', cmd: 'pnpm knowledge:access-check', skip: skipDb },
   { name: '双入口切分（W3-S3，28 项，需 PG）', cmd: 'pnpm admin:dual-check', skip: skipDb },
   { name: '数据库分权（W3-S4，12 项，需 PG）', cmd: 'pnpm db:grants-check', skip: skipDb },
+  { name: '结构预警独立 PG 集成', cmd: 'pnpm structure:db-check', skip: skipDb },
   { name: '研究流程集成（需 PG+行情）', cmd: 'pnpm research:smoke', skip: skipDb },
   { name: '官网入口契约', cmd: 'pnpm website:check' },
   { name: '人工开通与 AI 硬额度（独立测试库）', cmd: 'pnpm access:check', skip: skipDb },
   { name: '会员事务、AI 绑定与轮询生命周期', cmd: 'pnpm membership:check', skip: skipDb },
   { name: '官网生产构建', cmd: 'pnpm build:website' },
   { name: '管理端受控浏览器回归', cmd: 'pnpm --dir web test:admin' },
+  { name: '结构预警与长断线浏览器回归', cmd: 'pnpm structure:ui-check' },
+  { name: '移动通知与移动端回归', cmd: 'pnpm mobile:check' },
   { name: 'web 生产构建', cmd: 'pnpm --dir web build' },
 ]
 

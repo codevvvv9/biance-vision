@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMarket } from '../market/MarketContext'
 import { fmtPct, fmtPrice, fmtVol, lsGet, lsSet } from '../utils'
+import { useScrollableRegion } from '../hooks/useScrollableRegion'
 import type { Ticker } from '../types'
 
 export default function MoversPage(): JSX.Element {
   const { t } = useTranslation()
   const { tickers, order, pushToast } = useMarket()
   const navigate = useNavigate()
+  const tableRegion = useScrollableRegion<HTMLDivElement>(t('movers:title'))
 
   const [threshold, setThreshold] = useState<number>(() => lsGet<number>('bv.threshold', 5))
   const [tab, setTab] = useState<'up' | 'down'>('up')
@@ -115,7 +117,7 @@ export default function MoversPage(): JSX.Element {
           </span>
         </div>
 
-        <div className="table-wrap mover-table">
+        <div className="table-wrap mover-table" ref={tableRegion}>
           <table className="table">
             <thead>
               <tr>

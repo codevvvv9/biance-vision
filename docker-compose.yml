@@ -86,6 +86,8 @@ services:
       MINIO_ACCESS_KEY: biance_minio
       MINIO_SECRET_KEY: biance_minio_secret
       MINIO_BUCKET: biance-knowledge
+      BV_STRUCTURE_ALERT_KEY: ${BV_STRUCTURE_ALERT_KEY:-}
+      BV_STRUCTURE_ALERT_ORIGIN: ${BV_STRUCTURE_ALERT_ORIGIN:-https://duckstrat.com}
       BV_AUTO_MIGRATE: "0" # 迁移由 migrate 容器先行（W3-S2）
       # 登录限流/幂等等安全状态的主体哈希 key（32B hex）：本地开发给固定默认值零配置可跑；
       # 生产由 deploy/vps/compose.override.yml 强制注入真实值（:?set in .env）
@@ -144,6 +146,8 @@ services:
       MINIO_ACCESS_KEY: biance_minio
       MINIO_SECRET_KEY: biance_minio_secret
       MINIO_BUCKET: biance-knowledge
+      BV_STRUCTURE_ALERT_KEY: ${BV_STRUCTURE_ALERT_KEY:-}
+      BV_STRUCTURE_ALERT_ORIGIN: ${BV_STRUCTURE_ALERT_ORIGIN:-https://duckstrat.com}
       BV_AUTO_MIGRATE: "0" # 迁移由 migrate 容器先行（W3-S2）
       # 登录限流/幂等等安全状态的主体哈希 key（32B hex）：本地开发给固定默认值零配置可跑；
       # 生产由 deploy/vps/compose.override.yml 强制注入真实值（:?set in .env）

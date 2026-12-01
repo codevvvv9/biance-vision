@@ -1,3 +1,5 @@
+import type { StructureAlertEvent } from 'biance-vision-brooks'
+
 /** 预警规则类型：价格突破 / 价格跌破 / 24h涨幅超过 / 24h跌幅超过 */
 export type RuleType = 'price_above' | 'price_below' | 'change_above' | 'change_below'
 
@@ -128,6 +130,7 @@ export type ServerMessage =
   | { type: 'market'; ts: number; stats: MarketStats; tickers: CompactTicker[] }
   | { type: 'kline'; symbol: string; interval: string; kline: KlineBar }
   | { type: 'alert'; alert: AlertEntry }
+  | { type: 'structure_alert'; event: StructureAlertEvent }
 
 /** 前端 → 服务端 WS 消息 */
 export type ClientMessage =

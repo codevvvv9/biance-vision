@@ -11,7 +11,7 @@
 
 import { atr, computeBarFeatures, ema } from './bars.js'
 import { computeAlwaysIn, computeRegime, regimeChangeEvents, regimeText } from './regime.js'
-import { buildLegs, buildZigzag, findSwings, swingSequenceText, trendStructureText } from './swings.js'
+import { buildLegs, buildZigzag, findSwings, swingSequenceText, trendStructureDirection, trendStructureText } from './swings.js'
 import { detectSignals } from './signals.js'
 import { msg } from './i18n.js'
 import { ENGINE_VERSION } from './version.js'
@@ -118,6 +118,7 @@ export function analyzeBrooks(bars: BrooksCandle[], options: BrooksOptions = DEF
     alwaysInSince: alwaysIn.sinceIndex,
     swingSequence: swingSequenceText(zigzag, 6, locale),
     trendStructure: trendStructureText(zigzag, locale),
+    trendStructureDirection: trendStructureDirection(zigzag),
     lastLeg: legs.length > 0 ? legs[legs.length - 1] : null,
   }
 

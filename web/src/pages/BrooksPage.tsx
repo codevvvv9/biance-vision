@@ -14,7 +14,7 @@ import { useFullscreen } from '../hooks/useFullscreen'
 import FullscreenButton from '../components/FullscreenButton'
 import { fmtDateTime, lsGet, lsSet } from '../utils'
 import BrooksChart from '../brooks/BrooksChart'
-import { BrooksTerm, termForSignalKind } from '../brooks/terms'
+import { BrooksSignalButton, BrooksTerm } from '../brooks/terms'
 import { contentLocale, currentLocale } from '../i18n'
 import type { SharedLocale } from 'biance-vision-brooks'
 import type { BrooksChartHandle } from '../brooks/BrooksChart'
@@ -403,14 +403,16 @@ export default function BrooksPage(): JSX.Element {
             <div className="brooks-signal-list">
               {visibleSignals.length === 0 && <div className="brooks-sub">{t('brooks:signals.empty')}</div>}
               {visibleSignals.map((s, idx) => (
-                <button
+                <BrooksSignalButton
                   key={`${s.kind}-${s.index}-${idx}`}
+                  label={s.label}
+                  kind={s.kind}
                   className={`brooks-signal ${sigDirClass(s)}`}
-                  onClick={() => chartRef.current?.scrollTo(s.index)}
+                  onLocate={() => chartRef.current?.scrollTo(s.index)}
                   title={t('brooks:signals.locate')}
                 >
                   <div className="brooks-signal-head">
-                    <span className={`brooks-sig-chip ${sigDirClass(s)} strength-${s.strength}`} title={termForSignalKind(s.label, s.kind)}>{s.label}</span>
+                    <span className={`brooks-sig-chip ${sigDirClass(s)} strength-${s.strength}`}>{s.label}</span>
                     <span className="brooks-signal-title">{s.title}</span>
                     <span className="brooks-signal-time">{fmtDateTime(s.time)}</span>
                   </div>
@@ -424,7 +426,7 @@ export default function BrooksPage(): JSX.Element {
                       {s.ref.target !== undefined && <span>{t('brooks:signals.ref.target', { v: s.ref.target.toPrecision(6) })}</span>}
                     </div>
                   )}
-                </button>
+                </BrooksSignalButton>
               ))}
             </div>
           </section>

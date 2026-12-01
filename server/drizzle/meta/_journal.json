@@ -274,6 +274,13 @@
       "when": 1793164800000,
       "tag": "0038_internal_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796000000000,
+      "tag": "0039_structure_alerts",
+      "breakpoints": true
     }
   ]
 }

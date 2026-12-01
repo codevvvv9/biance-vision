@@ -22,10 +22,14 @@ test("queues page renders backlog chart above the table", async ({ page }) => {
   await expect(page.locator("canvas").first()).toBeVisible();
 });
 
-test("observability page renders http traffic trend card", async ({ page }) => {
+test("observability page renders http traffic and structure alert summaries", async ({ page }) => {
   await page.goto("/admin/observability");
   await expect(page.getByText("HTTP 流量与延迟", { exact: true }).first()).toBeVisible();
   await expect(page.locator("canvas").first()).toBeVisible();
+  await expect(page.getByText("结构预警", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 / 5 / 1 / 0", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 / 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("120 / 250 ms", { exact: true })).toBeVisible();
 });
 
 test("evals page renders success trend when runs exist", async ({ page }) => {

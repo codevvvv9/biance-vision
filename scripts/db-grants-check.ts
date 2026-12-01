@@ -124,6 +124,16 @@ async function main(): Promise<void> {
       check(`会员计量表 ${table} 可读写`, rights.allowed === true)
     }
 
+    for (const table of ['structure_alert_rules', 'structure_alert_periods', 'structure_alert_settings']) {
+      const [rights] = await u.unsafe(`SELECT has_table_privilege(current_user,'${table}','SELECT,INSERT,UPDATE,DELETE') AS allowed`)
+      check(`结构预警表 ${table} 可读写`, rights.allowed === true)
+    }
+    for (const table of ['structure_alert_events', 'structure_alert_deliveries']) {
+      const selected = await u.unsafe(`SELECT count(*) FROM ${table}`).then(() => true, () => false)
+      const write = await u.unsafe(`INSERT INTO ${table} DEFAULT VALUES`).then(() => 'allowed', (e: { code?: string }) => e.code)
+      check(`结构预警表 ${table} 只读`, selected && write === '42501', String(write))
+    }
+
     // 纯管理表：全被拒
     for (const t of ['eval_datasets', 'eval_runs', 'agent_versions', 'knowledge_manifest_entries']) {
       const r = await u.unsafe(`insert into ${t} default values`)

@@ -1101,3 +1101,11 @@ export const membershipReservations = pgTable('membership_reservations', {
 export const membershipRefreshSettings = pgTable('membership_refresh_settings', {
   id:text('id').primaryKey(),config:jsonb('config').notNull(),revision:integer('revision').notNull(),updatedAt:timestamp('updated_at',{withTimezone:true}).notNull().defaultNow(),updatedBy:text('updated_by').notNull(),
 })
+
+export {
+  rules as structureAlertRules,
+  periods as structureAlertPeriods,
+  events as structureAlertEvents,
+  settings as structureAlertSettings,
+  deliveries as structureAlertDeliveries,
+} from './structureAlerts/models.js'

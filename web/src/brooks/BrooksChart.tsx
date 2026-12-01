@@ -114,7 +114,8 @@ const BrooksChart = forwardRef<BrooksChartHandle, Props>(function BrooksChart(
   useEffect(() => {
     if (highlightTime === null) return
     const i = bars.findIndex((b) => b.time === highlightTime)
-    if (i >= 0) chartRef.current?.scrollToDataIndex(Math.max(0, i - 30))
+    if (i === bars.length - 1 && i >= 0) chartRef.current?.scrollToRealTime()
+    else if (i >= 0) chartRef.current?.scrollToDataIndex(Math.max(0, i - 30))
   }, [highlightTime, bars])
 
   useImperativeHandle(

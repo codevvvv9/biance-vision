@@ -64,7 +64,11 @@
     "knowledge:enhance-eval": "tsx scripts/knowledge-enhance-eval.ts",
     "membership:check": "tsx scripts/membership-check.ts && tsx scripts/membership-polling-check.ts",
     "research:check": "tsx scripts/research-access-check.ts",
-    "membership:load": "tsx scripts/membership-load.ts"
+    "membership:load": "tsx scripts/membership-load.ts",
+    "structure:check": "tsx --test scripts/structure-alerts-check.ts",
+    "structure:db-check": "tsx --test scripts/structure-alerts-db-check.ts",
+    "structure:ui-check": "node scripts/qa/structure-alerts-ui.mjs",
+    "mobile:check": "tsx --test scripts/qa/mobile-notify-check.mjs && node scripts/qa/mobile-ui.mjs && pnpm --filter biance-vision-web exec tsx tests/geo-mobile-check.ts"
   },
   "devDependencies": {
     "@types/node": "^22.5.0",

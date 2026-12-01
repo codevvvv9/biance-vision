@@ -25,7 +25,9 @@
     "saved": "推送接口已保存",
     "cleared": "已清空 Webhook",
     "saveFailed": "保存失败",
-    "testFailed": "测试发送失败"
+    "testFailed": "测试发送失败",
+    "catchUpTitle": "补发 {{count}} 条预警",
+    "catchUpBody": "断线期间收到 {{count}} 条预警，首条来自 {{symbol}}；已按预警 ID 去重。"
   },
   "rules": {
     "title": "预警规则",
@@ -98,6 +100,118 @@
         "复制生成的 Webhook 地址，填入上方输入框并「保存」",
         "点「测试推送」，群里会收到一条预警测试消息"
       ]
+    }
+  },
+  "structure": {
+    "navigation": "预警类型",
+    "priceTab": "价格预警",
+    "title": "结构预警",
+    "newRule": "新建结构规则",
+    "editRule": "编辑结构规则",
+    "rules": "规则列表",
+    "history": "命中历史",
+    "notifications": "通知设置",
+    "logic": "同组勾选任一项即可命中，已勾选的组须在同一根 K 线收盘时同时满足。",
+    "marketLabel": "市场",
+    "selectSymbol": "请选择交易对",
+    "name": "规则名称（选填）",
+    "timeframes": "周期",
+    "structure": "结构判定",
+    "signals": "研究信号",
+    "saveRule": "保存规则",
+    "cancel": "取消",
+    "loading": "加载中…",
+    "emptyRules": "还没有结构预警规则。",
+    "emptyHistory": "暂无预警记录。",
+    "allSymbols": "查看全部交易对",
+    "edit": "编辑",
+    "enable": "启用",
+    "disable": "暂停",
+    "confirmDelete": "删除规则「{{rule}}」？",
+    "removed": "规则已删除。",
+    "saved": "规则已保存。",
+    "viewChart": "查看 K 线",
+    "back": "返回预警中心",
+    "more": "加载更多",
+    "detail": "命中详情",
+    "confirmedAt": "收盘确认时间",
+    "closePrice": "收盘价",
+    "version": "引擎版本",
+    "eventError": "无法查看这条预警。",
+    "chartError": "无法加载确认 K 线，可查看上方保存的命中详情。",
+    "directions": "Always In {{alwaysIn}} · {{structure}}结构",
+    "sound": "预警提示音",
+    "testLocal": "测试设备通知",
+    "localTestMessage": "设备通知测试。",
+    "webhookHelp": "DuckStrat 关闭后可通过 Server 酱 Turbo、企业微信或飞书接收提醒。",
+    "webhookSaved": "Webhook 已保存，请发送测试消息确认。",
+    "webhookRemoved": "Webhook 已移除。",
+    "saveWebhook": "保存 Webhook",
+    "clearWebhook": "移除 Webhook",
+    "testWebhook": "发送测试",
+    "market": {
+      "spot": "币安现货",
+      "usdm_perp": "币安 USDT 永续"
+    },
+    "interval": {
+      "1m": "1 分钟",
+      "5m": "5 分钟",
+      "15m": "15 分钟",
+      "1h": "1 小时",
+      "4h": "4 小时",
+      "1d": "日线"
+    },
+    "direction": {
+      "bull": "多头",
+      "bear": "空头",
+      "neutral": "中性"
+    },
+    "signal": {
+      "wedge_top": "楔顶",
+      "wedge_bottom": "楔底",
+      "double_top": "双顶",
+      "double_bottom": "双底",
+      "mtr": "MTR",
+      "spike": "冲刺",
+      "mtr_bull": "多头 MTR",
+      "mtr_bear": "空头 MTR",
+      "spike_up": "向上冲刺",
+      "spike_down": "向下冲刺"
+    },
+    "period": {
+      "waiting_close": "待收盘数据",
+      "waiting_gap": "待补洞",
+      "insufficient_data": "K 线不足",
+      "monitoring": "监控中",
+      "disabled": "已暂停"
+    },
+    "delivery": {
+      "unconfigured": "未配置 Webhook",
+      "pending": "Webhook 待投递",
+      "sent": "Webhook 平台已接收",
+      "failed": "Webhook 投递失败",
+      "cancelled": "Webhook 已取消"
+    },
+    "provider": {
+      "ftqq": "Server 酱 Turbo",
+      "wecom": "企业微信",
+      "feishu": "飞书"
+    },
+    "setting": {
+      "unconfigured": "未配置",
+      "untested": "等待测试",
+      "connected": "测试已接收",
+      "failed": "测试失败",
+      "unavailable": "当前无法配置 Webhook"
+    },
+    "error": {
+      "requestFailed": "加载或保存失败，请重试。",
+      "structure_alert_invalid": "请选择至少一个周期，再勾选至少一个方向、结构或研究信号。",
+      "structure_series_unavailable": "此交易对的所选周期暂无采集数据。",
+      "structure_webhook_invalid": "请填写 Server 酱 Turbo、企业微信或飞书的 Webhook 地址。",
+      "structure_webhook_unavailable": "当前无法配置 Webhook。",
+      "structure_webhook_test_unavailable": "请先保存 Webhook，两次测试至少间隔十秒。",
+      "structure_alert_not_found": "找不到此规则。"
     }
   }
 }
