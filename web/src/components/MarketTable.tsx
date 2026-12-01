@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import FullscreenButton from './FullscreenButton'
 import { useFullscreen } from '../hooks/useFullscreen'
+import { useScrollableRegion } from '../hooks/useScrollableRegion'
 import { useMarket } from '../market/MarketContext'
 import { fmtPct, fmtPrice, fmtVol } from '../utils'
 import type { Ticker } from '../types'
@@ -46,6 +47,7 @@ export default function MarketTable({ selected, onSelect }: Props): JSX.Element 
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortState>({ key: 'quoteVolume', dir: -1 })
   const fs = useFullscreen<HTMLElement>()
+  const tableRegion = useScrollableRegion<HTMLDivElement>(t('dashboard:table.title'))
 
   const list = useMemo<Ticker[]>(() => {
     const q = query.trim().toUpperCase()
@@ -90,7 +92,7 @@ export default function MarketTable({ selected, onSelect }: Props): JSX.Element 
         </div>
       </div>
 
-      <div className="table-wrap">
+      <div className="table-wrap" ref={tableRegion}>
         <table className="table">
           <thead>
             <tr>

@@ -1,6 +1,6 @@
 /** 前后端共享的数据结构（与服务端 server/src/types.ts 对应） */
 
-import type { ConversationMessage, ResearchRunStatus } from 'biance-vision-brooks'
+import type { ConversationMessage, ResearchRunStatus, StructureAlertEvent } from 'biance-vision-brooks'
 
 export type RuleType = 'price_above' | 'price_below' | 'change_above' | 'change_below'
 
@@ -133,6 +133,7 @@ export interface ToastItem {
   kind: 'alert' | 'info'
   title: string
   body?: string
+  href?: string
 }
 
 /** 管理端 AI 使用统计（与 /api/admin/ai/overview 对应，仅超管） */
@@ -267,3 +268,4 @@ export type ServerMessage =
   | { type: 'market'; ts: number; stats: MarketStats; tickers: { s: string; c: string; P: string; h: string; l: string; q: string }[] }
   | { type: 'kline'; symbol: string; interval: string; kline: KlineBar }
   | { type: 'alert'; alert: AlertEntry }
+  | { type: 'structure_alert'; event: StructureAlertEvent }

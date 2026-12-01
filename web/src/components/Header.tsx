@@ -9,9 +9,8 @@ import { useAi } from '../ai/AiContext'
 import { useResearchAccess } from '../membership/access'
 import { fmtPct, fmtPrice } from '../utils'
 import { currentLocale, websiteLocale } from '../i18n'
-import { notificationState, requestNotifications } from '../notify'
-import type { NotificationPermissionState } from '../notify'
 import LanguageSwitcher from './LanguageSwitcher'
+import NotificationButton from './NotificationButton'
 
 interface Tab {
   to: string
@@ -24,7 +23,7 @@ interface Tab {
 
 const TABS: Tab[] = [
   { to: '/dashboard', labelKey: 'nav.overview', end: true },
-  // 异动榜/预警中心入口暂时隐藏（聚焦研究 agent 三场景建议）；路由保留，直达链接仍可用
+  { to: '/alerts', labelKey: 'nav.alerts' },
   { to: '/brooks', labelKey: 'nav.priceAction' },
   // 研究终端为会员能力（docs/specs/membership.md）：仅当前有效套餐 research 特性可用时显示入口
   { to: '/research', labelKey: 'nav.research', visible: (a) => a.allowed },
@@ -34,16 +33,6 @@ const QUICK = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT']
 
 export function Logo(): JSX.Element {
   return <img src={mark} width="32" height="32" alt="" aria-hidden="true" />
-}
-
-function BellIcon({ off }: { off: boolean }): JSX.Element {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
-      {off && <line x1="2" y1="2" x2="22" y2="22" />}
-    </svg>
-  )
 }
 
 function SoundIcon({ off }: { off: boolean }): JSX.Element {
@@ -124,7 +113,6 @@ export default function Header(): JSX.Element {
   const researchAccess = useResearchAccess()
   const navigate = useNavigate()
   const { t } = useTranslation()
-  const [perm, setPerm] = useState<NotificationPermissionState>(notificationState())
   const [now, setNow] = useState<Date>(() => new Date())
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
@@ -151,8 +139,6 @@ export default function Header(): JSX.Element {
     }
   }, [menuOpen])
 
-  const bellLabel =
-    perm === 'granted' ? t('header.notifyOn') : perm === 'default' ? t('header.notifyEnable') : t('header.notifyBlocked')
   const statusLabel = STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status
 
   return (
@@ -184,18 +170,11 @@ export default function Header(): JSX.Element {
           <i className="conn-dot" />
           {statusLabel}
         </span>
-        <button
-          className={`icon-btn ${perm === 'granted' ? 'active' : ''}`}
-          title={bellLabel}
-          onClick={() => {
-            void requestNotifications().then(setPerm)
-          }}
-        >
-          <BellIcon off={perm !== 'granted'} />
-        </button>
+        <NotificationButton />
         <button
           className={`icon-btn ${soundOn ? 'active' : ''}`}
           title={soundOn ? t('header.soundOn') : t('header.soundOff')}
+          aria-label={soundOn ? t('header.soundOn') : t('header.soundOff')}
           onClick={toggleSound}
         >
           <SoundIcon off={!soundOn} />

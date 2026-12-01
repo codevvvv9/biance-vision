@@ -25,7 +25,9 @@
     "saved": "Webhook saved",
     "cleared": "Webhook cleared",
     "saveFailed": "Save failed",
-    "testFailed": "Test push failed"
+    "testFailed": "Test push failed",
+    "catchUpTitle": "{{count}} alerts caught up",
+    "catchUpBody": "{{count}} alerts arrived while disconnected, starting with {{symbol}}. Duplicates were removed by alert ID."
   },
   "rules": {
     "title": "Alert Rules",
@@ -98,6 +100,118 @@
         "Copy the generated webhook URL, paste it above and Save",
         "Click Send test — the group receives a test alert"
       ]
+    }
+  },
+  "structure": {
+    "navigation": "Alert types",
+    "priceTab": "Price alerts",
+    "title": "Structure alerts",
+    "newRule": "New structure rule",
+    "editRule": "Edit structure rule",
+    "rules": "Rules",
+    "history": "Alert history",
+    "notifications": "Notifications",
+    "logic": "At each candle close, any selection within a group can match. All selected groups must match on the same candle.",
+    "marketLabel": "Market",
+    "selectSymbol": "Select a trading pair",
+    "name": "Rule name (optional)",
+    "timeframes": "Timeframes",
+    "structure": "Trend structure",
+    "signals": "Research signals",
+    "saveRule": "Save rule",
+    "cancel": "Cancel",
+    "loading": "Loading…",
+    "emptyRules": "No structure rules yet.",
+    "emptyHistory": "No matching alerts yet.",
+    "allSymbols": "Show all trading pairs",
+    "edit": "Edit",
+    "enable": "Enable",
+    "disable": "Pause",
+    "confirmDelete": "Delete the rule “{{rule}}”?",
+    "removed": "Rule deleted.",
+    "saved": "Rule saved.",
+    "viewChart": "View chart",
+    "back": "Back to alerts",
+    "more": "Load more",
+    "detail": "Structure alert details",
+    "confirmedAt": "Confirmed at",
+    "closePrice": "Closing price",
+    "version": "Engine version",
+    "eventError": "This alert is unavailable.",
+    "chartError": "Could not load the confirmed candle. The saved alert details are above.",
+    "directions": "Always In {{alwaysIn}} · {{structure}} structure",
+    "sound": "Alert sound",
+    "testLocal": "Test device notification",
+    "localTestMessage": "Device notification test.",
+    "webhookHelp": "Receive alerts in ServerChan Turbo, WeCom, or Feishu when DuckStrat is closed.",
+    "webhookSaved": "Webhook saved. Send a test to check delivery.",
+    "webhookRemoved": "Webhook removed.",
+    "saveWebhook": "Save Webhook",
+    "clearWebhook": "Remove Webhook",
+    "testWebhook": "Send test",
+    "market": {
+      "spot": "Binance spot",
+      "usdm_perp": "Binance USDT perpetual"
+    },
+    "interval": {
+      "1m": "1 min",
+      "5m": "5 min",
+      "15m": "15 min",
+      "1h": "1 hour",
+      "4h": "4 hours",
+      "1d": "1 day"
+    },
+    "direction": {
+      "bull": "Bullish",
+      "bear": "Bearish",
+      "neutral": "Neutral"
+    },
+    "signal": {
+      "wedge_top": "Wedge top",
+      "wedge_bottom": "Wedge bottom",
+      "double_top": "Double top",
+      "double_bottom": "Double bottom",
+      "mtr": "MTR",
+      "spike": "Spike",
+      "mtr_bull": "Bullish MTR",
+      "mtr_bear": "Bearish MTR",
+      "spike_up": "Upward spike",
+      "spike_down": "Downward spike"
+    },
+    "period": {
+      "waiting_close": "Waiting for close",
+      "waiting_gap": "Waiting for backfill",
+      "insufficient_data": "Insufficient candles",
+      "monitoring": "Monitoring",
+      "disabled": "Paused"
+    },
+    "delivery": {
+      "unconfigured": "Webhook not configured",
+      "pending": "Webhook pending",
+      "sent": "Webhook accepted",
+      "failed": "Webhook failed",
+      "cancelled": "Webhook cancelled"
+    },
+    "provider": {
+      "ftqq": "ServerChan Turbo",
+      "wecom": "WeCom",
+      "feishu": "Feishu"
+    },
+    "setting": {
+      "unconfigured": "Not configured",
+      "untested": "Awaiting test",
+      "connected": "Test accepted",
+      "failed": "Test failed",
+      "unavailable": "Webhook setup unavailable"
+    },
+    "error": {
+      "requestFailed": "Could not load or save. Try again.",
+      "structure_alert_invalid": "Select at least one timeframe and one direction, structure, or research signal.",
+      "structure_series_unavailable": "This trading pair lacks collected data for a selected timeframe.",
+      "structure_webhook_invalid": "Enter a supported ServerChan Turbo, WeCom, or Feishu Webhook URL.",
+      "structure_webhook_unavailable": "Webhook setup is unavailable.",
+      "structure_webhook_test_unavailable": "Save a Webhook first, or wait ten seconds between tests.",
+      "structure_alert_not_found": "This rule is no longer available."
     }
   }
 }

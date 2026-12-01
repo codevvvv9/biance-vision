@@ -1,0 +1,164 @@
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
+import { and, asc, eq, lte } from 'drizzle-orm'
+import { structureAlertEventPath } from 'biance-vision-brooks'
+import type { StructureAlertProvider } from 'biance-vision-brooks'
+import { requireDb } from '../market/common.js'
+import { log } from '../logger.js'
+import { deliveries, events, settings } from './models.js'
+import type { StoredAlertEvent, StoredAlertSettings } from './models.js'
+
+const endpointPattern = {
+  ftqq: /^https:\/\/sctapi\.ftqq\.com\/SCT[A-Za-z0-9_-]+\.send$/,
+  wecom: /^https:\/\/qyapi\.weixin\.qq\.com\/cgi-bin\/webhook\/send\?key=[A-Za-z0-9_-]+$/,
+  feishu: /^https:\/\/open\.feishu\.cn\/open-apis\/bot\/v2\/hook\/[A-Za-z0-9_-]+$/,
+} satisfies Record<StructureAlertProvider, RegExp>
+
+export function providerFor(url: string): StructureAlertProvider | undefined {
+  return (Object.keys(endpointPattern) as StructureAlertProvider[]).find((provider) => endpointPattern[provider].test(url))
+}
+
+function webhookKey() {
+  const hex = process.env.BV_STRUCTURE_ALERT_KEY ?? ''
+  return /^[a-fA-F0-9]{64}$/.test(hex) ? Buffer.from(hex, 'hex') : undefined
+}
+
+export function webhookAvailable(): boolean {
+  return webhookKey() !== undefined
+}
+
+export function encryptWebhook(url: string, ownerId: string) {
+  const key = webhookKey()
+  if (!key) throw new Error('Webhook key unavailable')
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', key, iv)
+  cipher.setAAD(Buffer.from(ownerId))
+  const encrypted = Buffer.concat([cipher.update(url, 'utf8'), cipher.final()])
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url')
+}
+
+function decryptWebhook(setting: StoredAlertSettings) {
+  const key = webhookKey()
+  if (!key) throw new Error('Webhook key unavailable')
+  const bytes = Buffer.from(setting.encryptedUrl, 'base64url')
+  const cipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12))
+  cipher.setAAD(Buffer.from(setting.ownerId))
+  cipher.setAuthTag(bytes.subarray(12, 28))
+  return Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString('utf8')
+}
+
+type SendResult = 'sent' | 'retry' | 'failed'
+
+async function responseCode(response: Response, key: string): Promise<number | undefined> {
+  const reader = response.body?.getReader()
+  if (!reader) return
+  let size = 0
+  const chunks: Uint8Array[] = []
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > 8192) return
+      chunks.push(value)
+    }
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>
+    const code = body?.[key]
+    return typeof code === 'number' ? code : undefined
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
+}
+
+export async function sendWebhook(setting: StoredAlertSettings, event?: StoredAlertEvent): Promise<SendResult> {
+  let url: string
+  try {
+    url = decryptWebhook(setting)
+  } catch {
+    return 'failed'
+  }
+  if (providerFor(url) !== setting.provider) return 'failed'
+  const title = event ? `${event.evidence.rule.symbol} ${event.interval} 结构预警` : 'DuckStrat 结构预警测试'
+  const configuredOrigin = process.env.BV_STRUCTURE_ALERT_ORIGIN ?? ''
+  const parsedOrigin = URL.canParse(configuredOrigin) ? new URL(configuredOrigin) : null
+  const origin = parsedOrigin && ['https:', 'http:'].includes(parsedOrigin.protocol) ? parsedOrigin.origin : 'https://duckstrat.com'
+  const eventLink = new URL(event ? structureAlertEventPath(event.id) : '/alerts?tab=structure', origin).href
+  const text = event
+    ? [
+        title,
+        event.evidence.rule.marketType === 'spot' ? '币安现货' : '币安 USDT 永续',
+        `收盘 ${new Date(event.evidence.knownAt).toISOString()} · ${event.evidence.close}`,
+        event.evidence.matchedSignals.map((kind) => ({
+          DOUBLE_TOP: '双顶', DOUBLE_BOTTOM: '双底', WEDGE_TOP: '楔顶', WEDGE_BOTTOM: '楔底',
+          MTR_BULL: '多头 MTR', MTR_BEAR: '空头 MTR', SPIKE_UP: '向上冲刺', SPIKE_DOWN: '向下冲刺',
+        } as Record<string, string>)[kind] ?? kind).join('、') ||
+          `Always In ${directionText(event.evidence.alwaysIn)} · 结构 ${directionText(event.evidence.structure)}`,
+        eventLink,
+      ].join('\n')
+    : `Webhook 测试消息\n${eventLink}`
+  const payload = {
+    ftqq: { title: title.slice(0, 32), desp: text },
+    wecom: { msgtype: 'text', text: { content: text } },
+    feishu: { msg_type: 'text', content: { text } },
+  }[setting.provider]
+  try {
+    const response = await fetch(url, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {})
+      return response.status === 429 || response.status >= 500 ? 'retry' : 'failed'
+    }
+    const code = await responseCode(response, setting.provider === 'wecom' ? 'errcode' : 'code')
+    if (code === 0) return 'sent'
+    if (code === 429 ||
+        (setting.provider === 'wecom' && code === 45009) ||
+        (setting.provider === 'feishu' && (code === 11232 || code === 11233))) return 'retry'
+    return 'failed'
+  } catch {
+    return 'retry'
+  }
+}
+
+function directionText(direction: string): string {
+  return direction === 'bull' ? '多头' : direction === 'bear' ? '空头' : '未形成'
+}
+
+const MAX_ATTEMPTS = 3
+const LEASE_MS = 90_000
+
+export async function processAlertDeliveries(now = Date.now()) {
+  const db = requireDb()
+  const leaseId = randomUUID()
+  const claimed = await db.transaction(async (tx) => {
+    const due = await tx.select().from(deliveries)
+      .where(and(eq(deliveries.status, 'pending'), lte(deliveries.dueAt, now)))
+      .orderBy(asc(deliveries.dueAt)).limit(12).for('update', { skipLocked: true })
+    const active = []
+    for (const task of due) {
+      const expired = task.attempts >= MAX_ATTEMPTS
+      await tx.update(deliveries).set(expired
+        ? { status: 'failed', leaseId: null }
+        : { attempts: task.attempts + 1, dueAt: now + LEASE_MS, leaseId })
+        .where(eq(deliveries.eventId, task.eventId))
+      if (!expired) active.push(task)
+    }
+    return active
+  })
+  if (claimed.length === 12) log.info('structure-alerts', 'Webhook 待投递批次已满')
+  for (let i = 0; i < claimed.length; i += 4) {
+    await Promise.all(claimed.slice(i, i + 4).map(async (task) => {
+      const [row] = await db.select({ event: events, setting: settings }).from(events)
+        .leftJoin(settings, eq(settings.ownerId, events.ownerId)).where(eq(events.id, task.eventId))
+      const setting = row?.setting
+      const result = setting?.version === task.settingsVersion ? await sendWebhook(setting, row.event) : 'cancelled'
+      const status = result === 'retry' ? task.attempts + 1 < MAX_ATTEMPTS ? 'pending' : 'failed' : result
+      await db.update(deliveries).set({ status, leaseId: null,
+        dueAt: Date.now() + (task.attempts === 0 ? 60_000 : 180_000),
+      }).where(and(eq(deliveries.eventId, task.eventId), eq(deliveries.leaseId, leaseId)))
+      if (status === 'failed') log.warn('structure-alerts', 'Webhook 投递失败', task.eventId)
+    }))
+  }
+}

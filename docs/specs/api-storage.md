@@ -158,3 +158,21 @@ AI 额度写在既有 `app_settings` 的 `ai_access:<username>`，结构 version
 ## 可配置会员（2026-10-26，implemented）
 
 套餐版本、优惠名额、授权时段、人工收款与用量新增 `membership_*` 表；共享契约见 `shared/src/contract/membership.ts`。管理、本人及公开接口和计量语义统一见 [会员契约](membership.md)。公开 GET `/api/public/membership-plans` 精确匿名放行；其他会员端点保持对应入口认证与数据库分权。本人和管理端状态禁止共享缓存。
+
+## Brooks 结构预警
+
+`/api/alerts/structure` 使用用户会话与稳定账号 ID。规则依赖已采集的币安 `trade` 序列。周期状态与事件以交易所收盘时间为准。
+
+| 方法与路径（相对上述前缀） | 用途 |
+|---|---|
+| `GET /options` | 已采集的市场、交易对、周期 |
+| `GET /`、`POST /` | 规则列表、创建启用的规则 |
+| `PATCH /:id`、`DELETE /:id` | 修改 `conditions` 或 `enabled`、删除规则 |
+| `GET /history`、`GET /history/:id` | 分页命中历史、保存的命中详情 |
+| `GET /settings`、`PUT /settings`、`POST /settings/test` | 通知配置状态、写入或清除 Webhook、测试 |
+
+历史支持 `limit`、`before`、`since` 和 `symbol`，返回 `history` 和下一页令牌 `next`。实时消息 `{ type: "structure_alert", event }` 经既有用户 WebSocket 推送至事件所属账号。客户端按账号持久化 `triggeredAt` 高水位游标，重连、恢复可见及定时补偿以 `since` 分页补拉并按事件 ID 去重；首次打开只建立历史基线，请求或展示失败不推进游标，不使用本机“最近两分钟”作为补拉边界。
+
+worker 以连续的 30 至 500 根已收盘 K 线评估，研究信号只采用当根确认的引擎结果。纯方向规则在进入条件时命中，创建及重新启用前的收盘用于建立基线。两分钟以前的行情用于恢复状态。命中事件和待投递记录同事务保存，按规则、周期和开盘时间唯一。Webhook 地址加密保存，读 API 只返回平台和测试状态。投递任务记录重试进度和最终状态。
+
+管理端 `GET /api/admin/observability/overview` 的 `structureAlerts` 汇总最近 24 小时命中及平均/最大收盘延迟、启用规则的四类周期状态、最旧评估时间，以及 Webhook 待投递/失败数、最旧待投递时间和最大尝试次数；数据库不可用时该字段缺省，前端显示明确降级而非伪造零值。专项命令为 `pnpm structure:check`（纯回放）、`pnpm structure:db-check`（独立 PG）和 `pnpm structure:ui-check`（自启动隔离 Vite 的 Chromium 回归）。

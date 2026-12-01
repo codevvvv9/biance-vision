@@ -8,7 +8,7 @@ import { useMarket } from '../market/MarketContext'
 import { contentLocale } from '../i18n'
 import { useResearchCandles } from './useResearchCandles'
 
-const TF = { '10m': '1m', '30m': '5m', '1h': '15m', '1d': '1h', '1w': '4h' }
+import { RESEARCH_CHART_INTERVAL } from './chartInterval'
 const DISPLAY: BrooksDisplay = { swings: true, legs: true, io: true, signals: true, ema: true, regime: true }
 
 /** Only mounted for an authenticated, selected run. Composer settings cannot alter this chart. */
@@ -16,7 +16,7 @@ export default function WorkbenchChart({ run, result, highlightTime }: { run: Re
   const { t } = useTranslation()
   const locale: SharedLocale = contentLocale()
   const { upColor } = useMarket()
-  const interval = TF[run.horizon]
+  const interval = RESEARCH_CHART_INTERVAL[run.horizon]
   const { bars, loading, error, source, fallbackReason } = useResearchCandles(run.symbol, run.marketType, interval, run.asOf, run.id)
   const analysis = useMemo(() => analyzeBrooks(bars, { swingK: 3, locale }), [bars, locale])
   const levels = useMemo<BrooksChartLevel[]>(() => {

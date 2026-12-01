@@ -444,3 +444,25 @@
 .brooks-term:focus-within .term-pop {
   display: block;
 }
+
+.brooks-signal { position: relative; }
+.brooks-term-pop {
+  position: fixed;
+  z-index: 2000;
+  width: min(320px, calc(100vw - 16px));
+  max-height: min(320px, calc(100dvh - 16px));
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+  border-radius: 10px;
+  background: rgba(28, 38, 57, 0.98);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1.7;
+  pointer-events: none;
+}
+
+@media (max-width: 759px) {
+  .brooks-chart-wrap { height: max(300px, 60dvh); }
+}

@@ -12,6 +12,9 @@
 export const RW_TABLES = [
   'alert_rules',
   'alert_history',
+  'structure_alert_rules',
+  'structure_alert_periods',
+  'structure_alert_settings',
   'app_settings', // 预警设置（用户端可写）+ worker 心跳；管理项同表不同 key
   'ai_conversations',
   'ai_messages',
@@ -44,6 +47,8 @@ export const RW_TABLES = [
 /** user-api 只读（判权/检索命中/系统提示词渲染——写路径全在 admin-api/worker） */
 export const RO_TABLES = [
   'users',
+  'structure_alert_events',
+  'structure_alert_deliveries',
   'membership_plans',
   'membership_plan_versions',
   'membership_campaigns',

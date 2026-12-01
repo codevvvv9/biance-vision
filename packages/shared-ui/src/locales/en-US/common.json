@@ -4,6 +4,7 @@
   },
   "nav": {
     "overview": "Market Overview",
+    "alerts": "Alerts",
     "priceAction": "Price Action",
     "research": "Research Terminal"
   },
@@ -15,7 +16,10 @@
   "header": {
     "notifyOn": "System notifications enabled",
     "notifyEnable": "Enable system notifications",
-    "notifyBlocked": "Notifications blocked by the browser",
+    "notifyBlocked": "Notifications blocked — check notification settings",
+    "notifyUnsupported": "System notifications are not supported here",
+    "notifyBusy": "Requesting notification permission…",
+    "notifyBrowserGuide": "Open your browser settings, find this site, allow notifications, then try again.",
     "soundOn": "Sound: on",
     "soundOff": "Sound: off",
     "roleSuper": "Super administrator",

@@ -18,6 +18,8 @@ services:
       BV_TRUSTED_PROXIES: "172.16.0.0/12"
       BV_CSRF_KEY: ${BV_CSRF_KEY:?set in .env}
       BV_SUBJECT_HMAC_KEY: ${BV_SUBJECT_HMAC_KEY:?set in .env}
+      BV_STRUCTURE_ALERT_KEY: ${BV_STRUCTURE_ALERT_KEY:?set in .env}
+      BV_STRUCTURE_ALERT_ORIGIN: ${BV_STRUCTURE_ALERT_ORIGIN:-https://duckstrat.com}
   website:
     build: !reset null
     image: ghcr.io/codevvvv9/biance-vision-website:${BV_VERSION:-latest}
@@ -36,6 +38,8 @@ services:
     image: ghcr.io/codevvvv9/biance-vision:${BV_VERSION:-latest}
     environment:
       BV_SUBJECT_HMAC_KEY: ${BV_SUBJECT_HMAC_KEY:?set in .env}
+      BV_STRUCTURE_ALERT_KEY: ${BV_STRUCTURE_ALERT_KEY:?set in .env}
+      BV_STRUCTURE_ALERT_ORIGIN: ${BV_STRUCTURE_ALERT_ORIGIN:-https://duckstrat.com}
   research-py:
     build: !reset null
     image: ghcr.io/codevvvv9/biance-vision-research-py:${BV_VERSION:-latest}

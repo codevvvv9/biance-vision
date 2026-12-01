@@ -75,7 +75,7 @@ import { readCandles } from './market/read.js'
 /** 契约周期白名单（INTERVALS 为 readonly 元组，includes 需放宽到 string） */
 const INTERVAL_LIST: readonly string[] = INTERVALS
 import type { AlertEntry, ClientMessage, RawKlineRow, RuleInput, ServerMessage } from './types.js'
-import { findSession, initSessions, initUsers, readSessionToken } from './users.js'
+import { findLiveSession, findSession, initSessions, initUsers, readSessionToken } from './users.js'
 import type { SessionRecord } from './users.js'
 import { log, kv, fmtMs, briefUa } from './logger.js'
 import { sanitizeForLog, webhookHost } from './security/logProjection.js'
@@ -93,6 +93,9 @@ import { allowedOrigins } from './security/cors.js'
 const clientIp = clientIpOf
 import { registerAiAccessGuard } from './aiAccess.js'
 import { registerMarketRoutes } from './market/routes.js'
+import { registerStructureAlertRoutes } from './structureAlerts/routes.js'
+import { listenForStructureAlerts } from './structureAlerts/live.js'
+import { findAlertOwner } from './structureAlerts/store.js'
 import { currentBlobStoreKind } from './knowledge/blobstore.js'
 import { registerProductRoutes } from './research/productRoutes.js'
 import { registerResearchRunRoutes } from './research/runs/routes.js'
@@ -139,6 +142,8 @@ interface ClientState {
   klines: Set<string>
   connectedAt: number
   user: string
+  alertOwnerId?: string
+  alertSessionAlive: () => Promise<boolean>
   ip: string
   ua: string
 }
@@ -700,6 +705,7 @@ app.delete('/api/ai/memories', async (req) => {
 
 // ---- 行情数据基础（/api/market/*，只读；采集在 worker 进程，本进程仅入队） ----
 registerMarketRoutes(app, { requireSession })
+registerStructureAlertRoutes(app, requireSession)
 
 // W3-S3：知识库路由与 multipart 上传已物理迁入 admin-api；
 // user-api 不注册任何 /api/admin/*（含 /api/admin/ai/*）——路由物理不存在，非门禁拦截。
@@ -731,7 +737,8 @@ app.get('/ws', { websocket: true }, (connection: SocketStream, req: FastifyReque
     return
   }
   // user-api 恒用户入口：只认 purpose='user' 会话（admin 会话在 admin-api 进程）
-  const session = findSession(readSessionToken(req.headers.cookie), 'user')
+  const token = readSessionToken(req.headers.cookie)
+  const session = findSession(token, 'user')
   if (!session) {
     log.warn('ws', '未登录连接被拒', kv({ ip: clientIp(req), 客户端: briefUa(String(req.headers['user-agent'] ?? '')) }))
     connection.socket.close(4001, 'unauthorized')
@@ -748,6 +755,7 @@ app.get('/ws', { websocket: true }, (connection: SocketStream, req: FastifyReque
     klines: new Set(),
     connectedAt: Date.now(),
     user: session.username,
+    alertSessionAlive: async () => Boolean(await findLiveSession(token, 'user')),
     ip: clientIp(req),
     ua: briefUa(String(req.headers['user-agent'] ?? '')),
   }
@@ -755,6 +763,9 @@ app.get('/ws', { websocket: true }, (connection: SocketStream, req: FastifyReque
     ws.isAlive = true
   })
   clients.set(ws, state)
+  if (isDbAvailable()) {
+    void findAlertOwner(session.username).then((id) => { state.alertOwnerId = id }).catch(() => {})
+  }
   log.info('ws', '客户端连接', kv({
     id: cid,
     用户: state.user,
@@ -845,6 +856,17 @@ function releaseKline(name: string): void {
     周期: meta?.interval,
     剩余订阅流: `${klineMeta.size} 个`,
   }))
+}
+
+if (isDbAvailable()) {
+  const stopStructureAlertForwarding = listenForStructureAlerts(async ({ event, ownerId }) => {
+    await Promise.all([...clients].map(async ([ws, state]) => {
+      if (state.alertOwnerId !== ownerId) return
+      if (await state.alertSessionAlive()) sendTo(ws, { type: 'structure_alert', event })
+      else ws.close(4001, 'unauthorized')
+    }))
+  })
+  app.addHook('onClose', stopStructureAlertForwarding)
 }
 
 // 前端连接心跳：30s 一次 ping，无 pong 则断开

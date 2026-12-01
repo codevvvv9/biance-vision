@@ -4,7 +4,9 @@
  * 词条双语存储（zh/en），消费端按当前 UI 语言取词。
  */
 
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { currentLocale } from '../i18n'
 import { toTraditional } from '@biance/shared-ui'
@@ -166,7 +168,7 @@ export const BROOKS_TERMS: Record<string, BrooksTermDef> = {
   },
 }
 
-/** 信号种类 → 术语词条（信号面板用原生 title，避免滚动容器裁剪气泡） */
+/** 信号种类 → 术语词条（信号面板聚焦/点击时展开，避免依赖触屏不可用的 hover） */
 export function termForSignalKind(label: string, kind: string): string {
   const key = kind.startsWith('H') ? 'H计数'
     : kind.startsWith('L') ? 'L计数'
@@ -184,6 +186,92 @@ export function termForSignalKind(label: string, kind: string): string {
   const locale = currentLocale()
   const src = def.src ? `（${pick(def.src, locale)}）` : ''
   return `${pick(def.name, locale)}：${pick(def.def, locale)}${src}`
+}
+
+export function BrooksSignalButton({ label, kind, className, title, onLocate, children }: {
+  label: string
+  kind: string
+  className: string
+  title: string
+  onLocate: () => void
+  children: ReactNode
+}): JSX.Element {
+  const [open, setOpen] = useState(false)
+  const [position, setPosition] = useState({ left: 8, top: 8 })
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const tooltipRef = useRef<HTMLSpanElement>(null)
+  const tooltipId = useId()
+
+  useLayoutEffect(() => {
+    if (!open) return
+    let raf = 0
+    const update = (): void => {
+      const anchor = buttonRef.current
+      const tooltip = tooltipRef.current
+      if (!anchor || !tooltip) return
+      const rect = anchor.getBoundingClientRect()
+      const width = tooltip.offsetWidth
+      const height = tooltip.offsetHeight
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
+      const above = rect.top - height - 8
+      const below = rect.bottom + 8
+      const top = above >= 8
+        ? above
+        : below + height <= window.innerHeight - 8
+          ? below
+          : Math.max(8, window.innerHeight - height - 8)
+      setPosition({ left, top })
+    }
+    const schedule = (): void => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', schedule, { capture: true, passive: true })
+    window.addEventListener('resize', schedule)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', schedule, { capture: true })
+      window.removeEventListener('resize', schedule)
+    }
+  }, [open])
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        className={className}
+        title={title}
+        aria-expanded={open}
+        aria-describedby={open ? tooltipId : undefined}
+        onFocus={(e) => {
+          if (e.currentTarget.matches(':focus-visible')) setOpen(true)
+        }}
+        onBlur={() => setOpen(false)}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('.brooks-sig-chip')) {
+            setOpen((current) => !current)
+            return
+          }
+          onLocate()
+        }}
+      >
+        {children}
+      </button>
+      {open && createPortal(
+        <span
+          ref={tooltipRef}
+          id={tooltipId}
+          className="brooks-term-pop"
+          role="tooltip"
+          style={{ left: position.left, top: position.top }}
+        >
+          {termForSignalKind(label, kind)}
+        </span>,
+        document.body,
+      )}
+    </>
+  )
 }
 
 /** 带「!」悬停提醒的术语（用于非滚动容器，如当前结构摘要） */

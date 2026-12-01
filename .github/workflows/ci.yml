@@ -36,12 +36,14 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm brooks:causality
       - run: pnpm brooks:selftest
+      - run: pnpm structure:check
       - run: pnpm research:calc-check
 
       # server tsc 编译 + web vite 生产构建
       - run: pnpm build
         # Both Vite builds enforce module-graph isolation (Ant Design stays admin-only).
       - run: pnpm --dir web exec playwright install --with-deps chromium
+      - run: pnpm structure:ui-check
       - run: pnpm --dir web test:admin
       # 官网浏览器测试入 CI（2026-10-28 起补网：此前 browser-check 不在 CI 里跑，
       # 两条过时断言在 main 上无声挂了数天——网站改版必须带着测试走）

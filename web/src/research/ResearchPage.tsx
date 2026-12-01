@@ -1,3 +1,4 @@
+import { RESEARCH_CHART_INTERVAL } from './chartInterval'
 /**
  * /research 研究工作台（docs/specs/ui.md 对话优先布局）：
  * 顶部：场景（现货/USDT 永续/事件合约）· 交易对 · 期限 · 行情状态与 asOf；
@@ -7,7 +8,7 @@
  * 移动端折叠为 图表 / 对话 / 证据 三标签。数据全部来自真实接口，异常状态显式呈现。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import { useAuth } from '../auth/AuthContext'
@@ -32,11 +33,14 @@ import { MessageTranslate } from './MessageTranslate'
 import { UiModeSwitch } from './UiModeSwitch'
 import { Dropdown } from './Dropdown'
 import { Combobox } from './Combobox'
+import { useLayerFocus } from '../hooks/useLayerFocus'
 
 type Product = 'perp' | 'event' | 'teaching'
 type MarketType = 'spot' | 'usdm_perp'
 type Scenario = 'spot' | 'perp' | 'event'
 type Horizon = '10m' | '30m' | '1h' | '1d' | '1w'
+type MobileTab = 'chart' | 'run' | 'evidence'
+const MOBILE_TABS: MobileTab[] = ['chart', 'run', 'evidence']
 
 /**
  * 顶栏「场景」单一下拉（现货 / USDT 永续 / 事件合约，对齐 spec 决策行）：
@@ -46,7 +50,7 @@ type Horizon = '10m' | '30m' | '1h' | '1d' | '1w'
 const SCENARIO_PRODUCT: Record<Scenario, Product> = { spot: 'teaching', perp: 'perp', event: 'event' }
 const SCENARIO_MARKET: Record<Scenario, MarketType> = { spot: 'spot', perp: 'usdm_perp', event: 'usdm_perp' }
 
-const HORIZON_TF: Record<Horizon, string> = { '10m': '1m', '30m': '5m', '1h': '15m', '1d': '1h', '1w': '4h' }
+
 
 /** 图表周期毫秒数（新鲜度判定：最后一根收盘距今超过 周期+一个周期宽限 视为陈旧）；
  * 清单单一数据源 = shared INTERVAL_MS（契约契约键），此处放宽为 string 查表 */
@@ -105,9 +109,27 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
   const [horizon, setHorizon] = useState<Horizon>('1h')
   const [savedDraft] = useState(() => readResearchDraft(user?.username ?? null))
   const [question, setQuestion] = useState(savedDraft.question)
-  const [tab, setTab] = useState<'chart' | 'run' | 'evidence'>('chart')
+  const [tab, setTab] = useState<MobileTab>('chart')
+  const selectMobileTab = (next: MobileTab): void => {
+    setTab(next)
+    if (next === 'evidence') setDrawerOpen(true)
+  }
+  const onMobileTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>): void => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+    e.preventDefault()
+    const index = MOBILE_TABS.indexOf(tab)
+    const next = e.key === 'Home'
+      ? MOBILE_TABS[0]
+      : e.key === 'End'
+        ? MOBILE_TABS[MOBILE_TABS.length - 1]
+        : MOBILE_TABS[(index + (e.key === 'ArrowRight' ? 1 : MOBILE_TABS.length - 1)) % MOBILE_TABS.length]
+    selectMobileTab(next)
+    document.getElementById(`research-mobile-tab-${next}`)?.focus()
+  }
   /** 「发起研究 / 录入」弹层（默认收起，对话为主操作面） */
   const [toolsOpen, setToolsOpen] = useState(false)
+  const toolsRef = useRef<HTMLDivElement>(null)
+  useLayerFocus(toolsRef, toolsOpen, true, () => setToolsOpen(false))
 
   const [positions, setPositions] = useState<Position[]>([])
   const [quotes, setQuotes] = useState<EventQuote[]>([])
@@ -135,7 +157,7 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
   const [chartAsOf, setChartAsOf] = useState<number | null>(null)
 
   const { upColor } = useMarket()
-  const chartInterval = HORIZON_TF[horizon]
+  const chartInterval = RESEARCH_CHART_INTERVAL[horizon]
   const product = SCENARIO_PRODUCT[scenario]
   const marketType = SCENARIO_MARKET[scenario]
 
@@ -225,7 +247,7 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
       if (!searchParams.get('run')) {
         setScenario(ctx.product === 'event' ? 'event' : ctx.product === 'teaching' ? 'spot' : 'perp')
         if (ctx.symbol) setSymbol(ctx.symbol)
-        if (ctx.horizon && ctx.horizon in HORIZON_TF) setHorizon(ctx.horizon as Horizon)
+        if (ctx.horizon && ctx.horizon in RESEARCH_CHART_INTERVAL) setHorizon(ctx.horizon as Horizon)
       }
       setSelectedPosition(ctx.product === 'perp' ? ctx.positionId ?? '' : '')
       setSelectedQuote(ctx.product === 'event' ? ctx.quoteId ?? '' : '')
@@ -453,6 +475,9 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
   return (
     <div className="research-page">
       <div className="research-topbar">
+        <Link className="btn btn-ghost" to={`/alerts?tab=structure&symbol=${encodeURIComponent(symbol)}&marketType=${marketType}&interval=${chartInterval}`}>
+          {t('alerts:structure.title')}
+        </Link>
         <UiModeSwitch disabled={conv.busy || conv.cardBusy !== null} conversationId={conv.convId ?? searchParams.get('conversation')} runId={tracker.activeRun?.id ?? searchParams.get('run')} />
         <Dropdown
           value={scenario}
@@ -504,10 +529,22 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
         </div>
       )}
 
-      <div className="research-mobile-tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'chart'} className={tab === 'chart' ? 'on' : ''} onClick={() => setTab('chart')}>{t('research:main.tabChart')}</button>
-        <button role="tab" aria-selected={tab === 'run'} className={tab === 'run' ? 'on' : ''} onClick={() => setTab('run')}>{t('research:main.tabChat')}</button>
-        <button role="tab" aria-selected={tab === 'evidence'} className={tab === 'evidence' ? 'on' : ''} onClick={() => { setDrawerOpen(true); setTab('evidence') }}>{t('research:main.tabEvidence')}</button>
+      <div className="research-mobile-tabs" role="tablist" aria-label={t('research:wb.viewsAria')}>
+        {MOBILE_TABS.map((value) => (
+          <button
+            key={value}
+            id={`research-mobile-tab-${value}`}
+            role="tab"
+            tabIndex={tab === value ? 0 : -1}
+            aria-selected={tab === value}
+            aria-controls={value === 'chart' ? 'research-chart' : value === 'run' ? 'research-run' : 'research-evidence'}
+            className={tab === value ? 'on' : ''}
+            onKeyDown={onMobileTabKeyDown}
+            onClick={() => selectMobileTab(value)}
+          >
+            {t(value === 'chart' ? 'research:main.tabChart' : value === 'run' ? 'research:main.tabChat' : 'research:main.tabEvidence')}
+          </button>
+        ))}
       </div>
 
       <div className={`research-grid t-${tab}`}>
@@ -590,7 +627,7 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
           </div>
         </aside>
 
-        <section className="research-center" id="research-chart">
+        <section className="research-center" id="research-chart" role="tabpanel" aria-labelledby="research-mobile-tab-chart">
           {structureFacts.length > 0 && (
             <div className="mtf-bar" role="status" aria-label={t('research:main.mtfAria')}>
               <strong>{t('research:main.mtfTitle')}</strong>
@@ -642,7 +679,7 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
           )}
         </section>
 
-        <section className="research-right" id="research-run">
+        <section className="research-right" id="research-run" role="tabpanel" aria-labelledby="research-mobile-tab-run">
           <div className="panel chat-panel">
             <div className="chat-head-row">
               <h4>{t('research:main.chatTitle')}</h4>
@@ -711,7 +748,7 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
 
       {toolsOpen && (
         <div className="modal-overlay" onClick={() => setToolsOpen(false)}>
-          <div className="modal research-tools-modal" role="dialog" aria-label={t('research:main.toolsModalAria')} onClick={(e) => e.stopPropagation()}>
+          <div ref={toolsRef} tabIndex={-1} className="modal research-tools-modal" role="dialog" aria-modal="true" aria-label={t('research:main.toolsModalAria')} onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <h3>{t('research:main.toolsTitle')}</h3>
               <button className="modal-close" aria-label={t('common:toast.close')} onClick={() => setToolsOpen(false)}>✕</button>
@@ -740,8 +777,8 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
         </div>
       )}
 
-      {activeRun && (
-        <div className={`evidence-pane ${tab === 'evidence' ? 'show-mobile' : ''}`}>
+      <div id="research-evidence" role="tabpanel" aria-labelledby="research-mobile-tab-evidence" className={`evidence-pane ${tab === 'evidence' ? 'show-mobile' : ''}`}>
+        {activeRun ? (
           <EvidenceDrawer
             runId={activeRun.id}
             open={drawerOpen}
@@ -751,8 +788,12 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
               setTab('chart')
             }}
           />
-        </div>
-      )}
+        ) : tab === 'evidence' ? (
+          <div className="evidence-empty">
+            <p className="muted">{t('research:wb.noRunYet')}</p>
+          </div>
+        ) : null}
+      </div>
     </div>
   )
 }

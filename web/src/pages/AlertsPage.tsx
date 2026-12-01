@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
+import StructureAlerts from './StructureAlerts'
 import { useMarket } from '../market/MarketContext'
 import { Combobox } from '../research/Combobox'
 import { Dropdown } from '../research/Dropdown'
+import { useLayerFocus } from '../hooks/useLayerFocus'
 import { fmtDateTime, fmtPct, fmtPrice } from '../utils'
 import type { AlertRule, RuleType, Settings } from '../types'
 
@@ -30,6 +32,25 @@ const PUSH_GUIDES: { key: string; chipClass: string; sample: string }[] = [
 ]
 
 export default function AlertsPage(): JSX.Element {
+  const { t } = useTranslation('alerts')
+  const [query] = useSearchParams()
+  const structure = query.get('tab') === 'structure'
+  const symbol = query.get('symbol')
+  const symbolQuery = symbol ? `&symbol=${encodeURIComponent(symbol)}` : ''
+  return (
+    <>
+      <nav className="alert-tabs" aria-label={t('structure.navigation')}>
+        <Link className="btn btn-ghost" aria-current={structure ? undefined : 'page'}
+          to={symbol ? `/alerts?symbol=${encodeURIComponent(symbol)}` : '/alerts'}>{t('structure.priceTab')}</Link>
+        <Link className="btn btn-ghost" aria-current={structure ? 'page' : undefined}
+          to={`/alerts?tab=structure${symbolQuery}`}>{t('structure.title')}</Link>
+      </nav>
+      {structure ? <StructureAlerts /> : <PriceAlertsPage key={symbol} />}
+    </>
+  )
+}
+
+function PriceAlertsPage(): JSX.Element {
   const { t } = useTranslation()
   const [sp] = useSearchParams()
   const { alertsHistory, order, pushToast } = useMarket()
@@ -107,14 +128,8 @@ export default function AlertsPage(): JSX.Element {
     })
   }
 
-  useEffect(() => {
-    if (!helpOpen) return
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setHelpOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [helpOpen])
+  const helpRef = useRef<HTMLDivElement>(null)
+  useLayerFocus(helpRef, helpOpen, true, () => setHelpOpen(false))
 
   return (
     <div className="page">
@@ -203,6 +218,7 @@ export default function AlertsPage(): JSX.Element {
                       <button
                         className={`switch ${r.enabled ? 'on' : ''}`}
                         onClick={() => toggleRule(r)}
+                        aria-label={r.enabled ? t('alerts:rules.switchOn') : t('alerts:rules.switchOff')}
                         title={r.enabled ? t('alerts:rules.switchOn') : t('alerts:rules.switchOff')}
                       >
                         <i />
@@ -225,6 +241,38 @@ export default function AlertsPage(): JSX.Element {
                 )}
               </tbody>
             </table>
+          </div>
+
+          <div className="alert-rule-cards" data-testid="alert-rule-cards">
+            {(rules ?? []).map((r) => (
+              <article className={`alert-rule-card ${!r.enabled ? 'disabled-row' : ''}`} key={r.id}>
+                <div className="alert-rule-card-head">
+                  <div className="col-sym">
+                    <b>{r.symbol.replace('USDT', '')}</b>
+                    <em>/USDT</em>
+                  </div>
+                  <button
+                    className={`switch ${r.enabled ? 'on' : ''}`}
+                    aria-label={r.enabled ? t('alerts:rules.switchOn') : t('alerts:rules.switchOff')}
+                    title={r.enabled ? t('alerts:rules.switchOn') : t('alerts:rules.switchOff')}
+                    onClick={() => toggleRule(r)}
+                  >
+                    <i />
+                  </button>
+                </div>
+                <strong className="mono">{condText(r)}</strong>
+                {r.note && <p className="dim">{r.note}</p>}
+                <div className="alert-rule-card-foot">
+                  <span className="mono dim">
+                    {t('alerts:rules.col.lastTriggered')}: {r.lastTriggeredAt ? fmtDateTime(r.lastTriggeredAt) : '—'}
+                  </span>
+                  <button className="btn btn-ghost btn-sm danger" onClick={() => removeRuleOf(r)}>
+                    {t('alerts:rules.remove')}
+                  </button>
+                </div>
+              </article>
+            ))}
+            {rules?.length === 0 && <div className="empty-tip">{t('alerts:rules.empty')}</div>}
           </div>
         </section>
 
@@ -301,6 +349,8 @@ export default function AlertsPage(): JSX.Element {
       {helpOpen && (
         <div className="modal-overlay" onClick={() => setHelpOpen(false)}>
           <div
+            ref={helpRef}
+            tabIndex={-1}
             className="modal"
             role="dialog"
             aria-modal="true"

@@ -37,8 +37,31 @@ export function registerObservabilityAdminRoutes(
       count(*) FILTER (WHERE last_seen > now() - interval '15 minutes') AS recent,
       count(*) FILTER (WHERE status = 'open') AS open FROM observability_error_groups`)
     const hb = await db.execute(sql`SELECT value->>'at' AS at FROM app_settings WHERE key = 'observability:worker:heartbeat' LIMIT 1`)
+    const structureEvents = await db.execute(sql`SELECT
+      count(*) AS events_24h,
+      coalesce(avg(greatest(0, triggered_at - (evidence->>'knownAt')::bigint)), 0)::float8 AS avg_latency_ms,
+      coalesce(max(greatest(0, triggered_at - (evidence->>'knownAt')::bigint)), 0) AS max_latency_ms
+      FROM structure_alert_events
+      WHERE triggered_at >= (extract(epoch FROM now()) * 1000)::bigint - 86400000`)
+    const structurePeriods = await db.execute(sql`SELECT
+      count(*) FILTER (WHERE p.status = 'monitoring') AS monitoring,
+      count(*) FILTER (WHERE p.status = 'waiting_close') AS waiting_close,
+      count(*) FILTER (WHERE p.status = 'waiting_gap') AS waiting_gap,
+      count(*) FILTER (WHERE p.status = 'insufficient_data') AS insufficient_data,
+      min(p.evaluated_at) AS oldest_evaluated_at
+      FROM structure_alert_periods p
+      JOIN structure_alert_rules r ON r.id = p.rule_id WHERE r.enabled`)
+    const structureDeliveries = await db.execute(sql`SELECT
+      count(*) FILTER (WHERE status = 'pending') AS pending,
+      count(*) FILTER (WHERE status = 'failed') AS failed,
+      min(due_at) FILTER (WHERE status = 'pending') AS oldest_pending_at,
+      coalesce(max(attempts) FILTER (WHERE status = 'pending'), 0) AS max_attempts
+      FROM structure_alert_deliveries`)
     const i = (inbox as unknown as Array<Record<string, unknown>>)[0] ?? {}
     const e = (errors as unknown as Array<Record<string, unknown>>)[0] ?? {}
+    const se = (structureEvents as unknown as Array<Record<string, unknown>>)[0] ?? {}
+    const sp = (structurePeriods as unknown as Array<Record<string, unknown>>)[0] ?? {}
+    const sd = (structureDeliveries as unknown as Array<Record<string, unknown>>)[0] ?? {}
     const hbAt = Number((hb as unknown as Array<{ at: string }>)[0]?.at ?? 0)
     return {
       dbAvailable: true,
@@ -46,6 +69,22 @@ export function registerObservabilityAdminRoutes(
       inbox: { recent15m: Number(i.recent ?? 0), total: Number(i.total ?? 0) },
       errorGroups: { recent15m: Number(e.recent ?? 0), open: Number(e.open ?? 0) },
       workerHeartbeat: { at: hbAt, ageMs: hbAt > 0 ? Date.now() - hbAt : null, stale: hbAt === 0 || Date.now() - hbAt > 90_000 },
+      structureAlerts: {
+        events24h: Number(se.events_24h ?? 0),
+        avgLatencyMs: Math.round(Number(se.avg_latency_ms ?? 0)),
+        maxLatencyMs: Number(se.max_latency_ms ?? 0),
+        periodStatus: {
+          monitoring: Number(sp.monitoring ?? 0),
+          waitingClose: Number(sp.waiting_close ?? 0),
+          waitingGap: Number(sp.waiting_gap ?? 0),
+          insufficientData: Number(sp.insufficient_data ?? 0),
+        },
+        oldestEvaluatedAt: sp.oldest_evaluated_at == null ? null : Number(sp.oldest_evaluated_at),
+        pendingDeliveries: Number(sd.pending ?? 0),
+        failedDeliveries: Number(sd.failed ?? 0),
+        oldestPendingAt: sd.oldest_pending_at == null ? null : Number(sd.oldest_pending_at),
+        maxDeliveryAttempts: Number(sd.max_attempts ?? 0),
+      },
       observedAt: new Date().toISOString(),
     }
   })

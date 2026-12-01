@@ -38,6 +38,7 @@ jobs:
       # 与 CI 相同的纯自测作为最低门槛（DB 集成门槛在本地 release:gate）
       - run: pnpm brooks:causality
       - run: pnpm brooks:selftest
+      - run: pnpm structure:check
       - run: pnpm research:calc-check
 
       - name: Pack release assets

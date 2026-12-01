@@ -288,6 +288,17 @@ export const test = base.extend<{
             inbox: { recent15m: 3, total: 30 },
             errorGroups: { recent15m: 0, open: 0 },
             workerHeartbeat: { at: Date.now(), ageMs: 5000, stale: false },
+            structureAlerts: {
+              events24h: 2,
+              avgLatencyMs: 120,
+              maxLatencyMs: 250,
+              periodStatus: { monitoring: 2, waitingClose: 5, waitingGap: 1, insufficientData: 0 },
+              oldestEvaluatedAt: Date.now() - 60_000,
+              pendingDeliveries: 3,
+              failedDeliveries: 1,
+              oldestPendingAt: Date.now() - 30_000,
+              maxDeliveryAttempts: 2,
+            },
             observedAt: new Date().toISOString(),
           };
         else if (path === "/api/admin/observability/errors")

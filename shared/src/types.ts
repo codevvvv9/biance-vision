@@ -244,6 +244,7 @@ export interface BrooksSummary {
   swingSequence: string
   /** 结构判定：多头结构(HH+HL) / 空头结构(LH+LL) / 震荡拉锯 */
   trendStructure: string
+  trendStructureDirection: Direction
   lastLeg: Leg | null
 }
 

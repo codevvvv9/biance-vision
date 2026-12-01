@@ -199,7 +199,7 @@ function blockPageHtml(ip: string): string {
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
 <title>403 · 该地区暂不支持访问 — ${brand.name}</title>
@@ -213,7 +213,12 @@ function blockPageHtml(ip: string): string {
     display: grid;
     place-items: center;
     min-height: 100vh;
+    min-height: 100dvh;
     padding: 24px;
+    padding-top: max(24px, env(safe-area-inset-top, 0px));
+    padding-right: max(24px, env(safe-area-inset-right, 0px));
+    padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(24px, env(safe-area-inset-left, 0px));
     -webkit-font-smoothing: antialiased;
   }
   /* 环境光晕（cyan/purple，与登录页同族） */
@@ -304,6 +309,11 @@ function blockPageHtml(ip: string): string {
   }
   .btn {
     appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
     cursor: pointer;
     font: inherit;
     font-size: 13px;

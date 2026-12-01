@@ -1,6 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
+import { STRUCTURE_ALERT_PATH, structureAlertEventPath } from 'biance-vision-brooks'
+import type { StructureAlertEvent } from 'biance-vision-brooks'
 import { api } from '../api'
+import { formatStructureAlert } from './structureAlertLabels'
+import { useAuth } from '../auth/AuthContext'
+import { AlertDeliveryTracker } from '../alertDelivery'
 import { beep, sysNotify } from '../notify'
 import { lsGet, lsSet, readUpColor, writeUpColor } from '../utils'
 import type { UpColorMode } from '../utils'
@@ -10,6 +16,7 @@ interface ToastInput {
   kind?: 'alert' | 'info'
   title: string
   body?: string
+  href?: string
 }
 
 interface MarketContextValue {
@@ -18,6 +25,7 @@ interface MarketContextValue {
   stats: MarketStats | null
   status: ConnStatus
   alertsHistory: AlertEntry[]
+  lastStructureAlert: StructureAlertEvent | null
   toasts: ToastItem[]
   pushToast: (toast: ToastInput) => number
   dismissToast: (id: number) => void
@@ -31,6 +39,11 @@ interface MarketContextValue {
 const Ctx = createContext<MarketContextValue | null>(null)
 
 export function MarketProvider({ children }: { children: ReactNode }): JSX.Element {
+  const { user } = useAuth()
+  const { t } = useTranslation('alerts')
+  const delivery = useMemo(() => new AlertDeliveryTracker(user?.username ?? 'guest'), [user?.username])
+  const structureDelivery = useMemo(() => new AlertDeliveryTracker(user?.username ?? 'guest', undefined, 'structure'), [user?.username])
+  const [lastStructureAlert, setLastStructureAlert] = useState<StructureAlertEvent | null>(null)
   const [tickers, setTickers] = useState<Record<string, Ticker>>({})
   const [order, setOrder] = useState<string[]>([])
   const [stats, setStats] = useState<MarketStats | null>(null)
@@ -41,7 +54,6 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
   const [upColor, setUpColor] = useState<UpColorMode>(() => readUpColor())
 
   const wsRef = useRef<WebSocket | null>(null)
-  const aliveRef = useRef(true)
   const backoffRef = useRef(1000)
   const klineSubs = useRef(new Map<string, Set<(k: KlineBar) => void>>())
   const toastIdRef = useRef(0)
@@ -50,7 +62,7 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
 
   const pushToast = useCallback((toast: ToastInput): number => {
     const id = ++toastIdRef.current
-    const t: ToastItem = { id, kind: toast.kind ?? 'info', title: toast.title, body: toast.body }
+    const t: ToastItem = { id, kind: toast.kind ?? 'info', title: toast.title, body: toast.body, href: toast.href }
     setToasts((list) => [...list.slice(-5), t])
     const ttl = t.kind === 'alert' ? 14000 : 5000
     setTimeout(() => {
@@ -64,14 +76,29 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
   }, [])
 
   const handleAlert = useCallback(
-    (entry: AlertEntry): void => {
-      setAlertsHistory((h) => [entry, ...h].slice(0, 100))
-      pushToast({ kind: 'alert', title: `${entry.symbol} · 预警触发`, body: entry.message })
-      sysNotify(`${entry.symbol} 预警触发`, entry.message)
-      if (soundRef.current) beep()
+    (entry: AlertEntry, presentation: { silent?: boolean } = {}): void => {
+      if (!delivery.accept(entry)) return
+      setAlertsHistory((h) => [entry, ...h.filter((item) => item.id !== entry.id)].slice(0, 100))
+      if (!presentation.silent) {
+        pushToast({ kind: 'alert', title: `${entry.symbol} · 预警触发`, body: entry.message })
+        if (soundRef.current) beep()
+      }
+      sysNotify(entry)
     },
-    [pushToast],
+    [delivery, pushToast],
   )
+
+  const handleStructureAlert = useCallback((event: StructureAlertEvent, playSound = true): boolean => {
+    if (!structureDelivery.accept(event)) return false
+    setLastStructureAlert(event)
+    const href = structureAlertEventPath(event.id)
+    const title = `${event.rule.symbol} · ${t('alerts:structure.title')}`
+    const message = formatStructureAlert(t, event)
+    pushToast({ kind: 'alert', title, body: message, href })
+    if (playSound && soundRef.current && document.visibilityState === 'visible') beep()
+    sysNotify({ id: event.id, symbol: event.rule.symbol, message }, { title, href })
+    return true
+  }, [structureDelivery, pushToast, t])
 
   const handleMessage = useCallback(
     (msg: ServerMessage): void => {
@@ -92,23 +119,78 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
         setStats(msg.stats)
       } else if (msg.type === 'alert') {
         handleAlert(msg.alert)
+      } else if (msg.type === 'structure_alert') {
+        handleStructureAlert(msg.event)
       } else if (msg.type === 'kline') {
         const cbs = klineSubs.current.get(`${msg.symbol}|${msg.interval}`)
         if (cbs) for (const cb of cbs) cb(msg.kline)
       }
     },
-    [handleAlert],
+    [handleAlert, handleStructureAlert],
   )
 
+  const refreshAlertHistory = useCallback(async (): Promise<void> => {
+    try {
+      const d = await api<{ history: AlertEntry[] }>('/alerts/history?limit=50')
+      const missed = delivery.historyCandidates(d.history)
+      setAlertsHistory((current) => {
+        const byId = new Map([...current, ...d.history].map((entry) => [entry.id, entry]))
+        return [...byId.values()].sort((a, b) => b.triggeredAt - a.triggeredAt).slice(0, 100)
+      })
+      for (const entry of missed) handleAlert(entry, { silent: true })
+      if (missed.length > 0) {
+        pushToast({
+          kind: 'alert',
+          title: t('alerts:toast.catchUpTitle', { count: missed.length }),
+          body: t('alerts:toast.catchUpBody', { count: missed.length, symbol: missed[0].symbol }),
+        })
+        if (soundRef.current) beep()
+      }
+    } catch {
+      /* 历史补拉失败不阻塞实时行情与重连 */
+    }
+  }, [delivery, handleAlert, pushToast, t])
+
   useEffect(() => {
-    aliveRef.current = true
+    let alive = true
     let ws: WebSocket | null = null
     let timer: ReturnType<typeof setTimeout> | undefined
+    const abort = new AbortController()
+    let catchingUp = false
+    const refreshStructureHistory = async () => {
+      if (!user?.username || catchingUp || abort.signal.aborted) return
+      catchingUp = true
+      try {
+        let before: string | null = null
+        const since = structureDelivery.historySince
+        const events: StructureAlertEvent[] = []
+        do {
+          const query = new URLSearchParams({ limit: '100' })
+          if (since !== undefined) query.set('since', String(since))
+          if (before) query.set('before', before)
+          const page: { history: StructureAlertEvent[]; next: string | null } = await api(
+            STRUCTURE_ALERT_PATH + '/history?' + query, { signal: abort.signal },
+          )
+          events.push(...page.history)
+          before = page.next
+        } while (since !== undefined && before && !abort.signal.aborted)
+        if (abort.signal.aborted) return
+        const missed = structureDelivery.historyCandidates(events)
+        let alerted = false
+        for (const event of missed) alerted = handleStructureAlert(event, false) || alerted
+        structureDelivery.completeHistory(events)
+        if (alerted && soundRef.current && document.visibilityState === 'visible') beep()
+      } catch {
+        // Visible clients retry even if only the PostgreSQL listener disconnected.
+      } finally {
+        catchingUp = false
+      }
+    }
     const sendSub = (obj: unknown): void => {
       if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj))
     }
     const connect = (): void => {
-      if (!aliveRef.current) return
+      if (!alive) return
       setStatus('connecting')
       const proto = location.protocol === 'https:' ? 'wss' : 'ws'
       ws = new WebSocket(`${proto}://${location.host}/ws`)
@@ -116,6 +198,8 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
       ws.onopen = () => {
         backoffRef.current = 1000
         setStatus('connected')
+        void refreshAlertHistory()
+        void refreshStructureHistory()
         sendSub({ type: 'subscribe', channel: 'market' })
         for (const key of klineSubs.current.keys()) {
           const [symbol, interval] = key.split('|')
@@ -130,7 +214,7 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
         }
       }
       ws.onclose = () => {
-        if (!aliveRef.current) return
+        if (!alive) return
         setStatus('offline')
         timer = setTimeout(connect, backoffRef.current)
         backoffRef.current = Math.min(backoffRef.current * 2, 10000)
@@ -145,20 +229,31 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
     }
     connect()
 
-    void api<{ history: AlertEntry[] }>('/alerts/history?limit=50')
-      .then((d) => setAlertsHistory(d.history))
-      .catch(() => {})
+    void refreshAlertHistory()
+    const onVisibility = (): void => {
+      if (document.visibilityState === 'visible') {
+        void refreshAlertHistory()
+        void refreshStructureHistory()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    const catchupTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshStructureHistory()
+    }, 30_000)
 
     return () => {
-      aliveRef.current = false
+      alive = false
+      abort.abort()
       clearTimeout(timer)
+      clearInterval(catchupTimer)
+      document.removeEventListener('visibilitychange', onVisibility)
       try {
         ws?.close()
       } catch {
         /* noop */
       }
     }
-  }, [handleMessage])
+  }, [handleMessage, refreshAlertHistory, handleStructureAlert, structureDelivery, user?.username])
 
   /** 订阅某交易对某周期的实时 K 线推送，返回取消函数（引用计数，多组件共享连接） */
   const subscribeKline = useCallback((symbol: string, interval: string, cb: (k: KlineBar) => void): (() => void) => {
@@ -210,6 +305,7 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
       stats,
       status,
       alertsHistory,
+      lastStructureAlert,
       toasts,
       pushToast,
       dismissToast,
@@ -219,7 +315,7 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
       upColor,
       toggleUpColor,
     }),
-    [tickers, order, stats, status, alertsHistory, toasts, pushToast, dismissToast, subscribeKline, soundOn, toggleSound, upColor, toggleUpColor],
+    [tickers, order, stats, status, alertsHistory, lastStructureAlert, toasts, pushToast, dismissToast, subscribeKline, soundOn, toggleSound, upColor, toggleUpColor],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

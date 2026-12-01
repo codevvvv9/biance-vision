@@ -24,13 +24,16 @@ const SIZE_KEY = 'bv.aiChatSize'
 const MIN_W = 360
 const MIN_H = 400
 
-/** 尺寸限制：下限保证头部+输入区可用，上限不超过视口（留边距），另设硬上限 */
+/** 尺寸限制：下限保证头部+输入区可用，上限不超过视口（桌面留边距、手机铺满），另设硬上限 */
 function clampSize(w: number, h: number): ChatSize {
-  const maxW = Math.min(Math.max(window.innerWidth - 48, MIN_W), 1400)
-  const maxH = Math.min(Math.max(window.innerHeight - 96, MIN_H), 1600)
+  const compact = window.innerWidth < 760
+  const maxW = Math.min(Math.max(window.innerWidth - (compact ? 0 : 48), 240), 1400)
+  const maxH = Math.min(Math.max(window.innerHeight - (compact ? 0 : 96), 240), 1600)
+  const minW = Math.min(MIN_W, maxW)
+  const minH = Math.min(MIN_H, maxH)
   return {
-    w: Math.round(Math.min(Math.max(w, MIN_W), maxW)),
-    h: Math.round(Math.min(Math.max(h, MIN_H), maxH)),
+    w: Math.round(Math.min(Math.max(w, minW), maxW)),
+    h: Math.round(Math.min(Math.max(h, minH), maxH)),
   }
 }
 

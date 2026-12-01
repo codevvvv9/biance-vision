@@ -198,3 +198,15 @@
 .wb-entry blockquote { margin:8px 0; white-space:pre-wrap; max-height:90px; overflow:auto; }
 .wb-entry button { padding:7px 10px; margin-right:8px; border:1px solid var(--cyan); border-radius:6px; }
 .wb-compose-wrap a,.wb-result-help a { color:var(--cyan); text-decoration:underline; }
+
+@media (pointer: coarse) {
+  .workbench .wb-icon,
+  .workbench .wb-send,
+  .workbench .wb-mobile-views button,
+  .workbench .wb-scenes button,
+  .workbench .wb-suggestions button,
+  .workbench .wb-detail-head button { min-width: 44px; min-height: 44px; }
+  .workbench .wb-composer textarea,
+  .workbench .wb-context input,
+  .workbench .wb-context select { min-height: 44px; font-size: 16px !important; }
+}
