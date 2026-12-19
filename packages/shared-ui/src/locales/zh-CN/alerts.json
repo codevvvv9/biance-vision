@@ -112,6 +112,8 @@
     "history": "命中历史",
     "notifications": "通知设置",
     "logic": "同组勾选任一项即可命中，已勾选的组须在同一根 K 线收盘时同时满足。",
+    "scaleSummary": "{{scale}}尺度",
+    "scaleHint": "尺度 k 越小，识别出的摆动点越多：结构判定与楔形、双顶双底、MTR 会更早、更多地出现，噪音也更大；Always In 与冲刺不受尺度影响。",
     "marketLabel": "市场",
     "selectSymbol": "请选择交易对",
     "name": "规则名称（选填）",

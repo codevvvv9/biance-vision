@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import {
-  STRUCTURE_ALERT_INTERVALS, STRUCTURE_ALERT_MARKETS, STRUCTURE_ALERT_PATH, StructureAlertInputSchema,
+  STRUCTURE_ALERT_INTERVALS, STRUCTURE_ALERT_MARKETS, STRUCTURE_ALERT_PATH, StructureAlertInputSchema, toStructureAlertInput,
 } from 'biance-vision-brooks'
-import type { StructureAlertInput, StructureAlertRule, StructureAlertSettings } from 'biance-vision-brooks'
+import type {
+  StructureAlertInput, StructureAlertRule, StructureAlertSettings, StoredStructureAlertInput,
+} from 'biance-vision-brooks'
 import { requireDb } from '../market/common.js'
 import { ingestState } from '../models.js'
 import type { SessionRecord } from '../users.js'
@@ -43,13 +45,15 @@ async function parseInput(body: unknown): Promise<StructureAlertInput> {
   return input
 }
 
-function conditionKey({ symbol, marketType, intervals, alwaysIn, structure, signals }: StructureAlertInput) {
-  return JSON.stringify([symbol, marketType, intervals, alwaysIn, structure, signals])
+/** 参与命中判定的全部条件（含摆动尺度）：任一项变化都须重置评估基线，旧尺度下的匹配状态不能带入新规则 */
+function conditionKey(conditions: StoredStructureAlertInput) {
+  const { symbol, marketType, intervals, alwaysIn, structure, signals, swingK } = toStructureAlertInput(conditions)
+  return JSON.stringify([symbol, marketType, intervals, alwaysIn, structure, signals, swingK])
 }
 
 function toRule(rule: typeof rules.$inferSelect, rows: (typeof periods.$inferSelect)[]): StructureAlertRule {
   return {
-    ...rule.conditions, id: rule.id, enabled: rule.enabled, updatedAt: rule.updatedAt,
+    ...toStructureAlertInput(rule.conditions), id: rule.id, enabled: rule.enabled, updatedAt: rule.updatedAt,
     periods: rule.conditions.intervals.map((interval) => {
       const row = rows.find((item) => item.interval === interval)
       return { interval, status: row?.status ?? 'waiting_close', evaluatedAt: row?.evaluatedAt ?? null }

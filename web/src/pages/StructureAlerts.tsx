@@ -2,8 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  STRUCTURE_ALERT_DIRECTIONS, STRUCTURE_ALERT_INTERVALS, STRUCTURE_ALERT_MARKETS, STRUCTURE_ALERT_PATH,
-  STRUCTURE_ALERT_SIGNALS, StructureAlertInputSchema, structureAlertEventPath,
+  DEFAULT_STRUCTURE_ALERT_SWING_K, STRUCTURE_ALERT_DIRECTIONS, STRUCTURE_ALERT_INTERVALS, STRUCTURE_ALERT_MARKETS,
+  STRUCTURE_ALERT_PATH, STRUCTURE_ALERT_SIGNALS, STRUCTURE_ALERT_SWING_K, StructureAlertInputSchema, structureAlertEventPath,
+  structureAlertSwingK,
 } from 'biance-vision-brooks'
 import type {
   StructureAlertEvent, StructureAlertInput, StructureAlertRule, StructureAlertSettings,
@@ -13,7 +14,7 @@ import NotificationButton from '../components/NotificationButton'
 import { useMarket } from '../market/MarketContext'
 import { beep, sysNotify } from '../notify'
 import { fmtDateTime } from '../utils'
-import { formatStructureAlert } from '../market/structureAlertLabels'
+import { formatStructureAlert, structureAlertScaleLabel } from '../market/structureAlertLabels'
 import './structure-alerts.css'
 
 const StructureAlertDetail = lazy(() => import('./StructureAlertDetail'))
@@ -29,7 +30,7 @@ function emptyRule(query: URLSearchParams): StructureAlertInput {
     name: '', symbol: query.get('symbol') ?? '',
     marketType: market === 'usdm_perp' ? 'usdm_perp' : 'spot',
     intervals: STRUCTURE_ALERT_INTERVALS.filter((interval) => interval === period),
-    alwaysIn: [], structure: [], signals: [],
+    alwaysIn: [], structure: [], signals: [], swingK: DEFAULT_STRUCTURE_ALERT_SWING_K,
   }
 }
 
@@ -179,9 +180,9 @@ export default function StructureAlerts(): JSX.Element {
     }, 'saved')
   }
 
-  const edit = ({ id, name, symbol, marketType, intervals, alwaysIn, structure, signals }: StructureAlertRule) => {
+  const edit = ({ id, name, symbol, marketType, intervals, alwaysIn, structure, signals, swingK }: StructureAlertRule) => {
     setEditing(id)
-    setForm({ name, symbol, marketType, intervals, alwaysIn, structure, signals })
+    setForm({ name, symbol, marketType, intervals, alwaysIn, structure, signals, swingK: structureAlertSwingK(swingK) })
     setFeedback(null)
     setError(null)
     document.querySelector<HTMLInputElement>('#structure-rule-name')?.focus()
@@ -247,6 +248,19 @@ export default function StructureAlerts(): JSX.Element {
           <Choices title={t('structure.timeframes')} items={STRUCTURE_ALERT_INTERVALS} selected={form.intervals}
             set={(intervals) => setForm((old) => ({ ...old, intervals }))} label={(value) => t(`structure.interval.${value}`)}
             disabled={STRUCTURE_ALERT_INTERVALS.filter((interval) => !availableIntervals.includes(interval))} />
+          <fieldset className="structure-alert-choices structure-alert-scale">
+            <legend>{t('brooks:swingScale')}</legend>
+            <div className="interval-group">
+              {STRUCTURE_ALERT_SWING_K.map((value) => (
+                <button key={value} type="button" className={value === form.swingK ? 'on' : ''}
+                  aria-pressed={value === form.swingK} title={t(`brooks:scales.${value}.hint`)}
+                  onClick={() => setForm((old) => ({ ...old, swingK: value }))}>
+                  {t(`brooks:scales.${value}.t`)}·{value}
+                </button>
+              ))}
+            </div>
+            <p className="structure-alert-scale-hint dim">{t('structure.scaleHint')}</p>
+          </fieldset>
           <Choices title="Always In" items={STRUCTURE_ALERT_DIRECTIONS} selected={form.alwaysIn}
             set={(alwaysIn) => setForm((old) => ({ ...old, alwaysIn }))} label={(value) => t(`structure.direction.${value}`)} />
           <Choices title={t('structure.structure')} items={STRUCTURE_ALERT_DIRECTIONS} selected={form.structure}
@@ -275,6 +289,7 @@ export default function StructureAlerts(): JSX.Element {
                 <strong>{rule.name || rule.symbol}</strong>
                 <p className="muted">{rule.name && `${rule.symbol} · `}{t(`structure.market.${rule.marketType}`)}</p>
                 <p>{[
+                  t('structure.scaleSummary', { scale: structureAlertScaleLabel(t, rule.swingK) }),
                   rule.alwaysIn.length && `Always In ${rule.alwaysIn.map((dir) => t(`structure.direction.${dir}`)).join(' / ')}`,
                   rule.structure.length && `${t('structure.structure')} ${rule.structure.map((dir) => t(`structure.direction.${dir}`)).join(' / ')}`,
                   rule.signals.map((signal) => t(`structure.signal.${signal}`)).join(' / '),

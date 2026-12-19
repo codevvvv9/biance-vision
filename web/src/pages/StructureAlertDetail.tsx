@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  analyzeBrooks, DEFAULT_OPTIONS, INTERVAL_MS, STRUCTURE_ALERT_MIN_BARS, STRUCTURE_ALERT_PATH,
-  STRUCTURE_ALERT_WINDOW,
+  analyzeBrooks, INTERVAL_MS, STRUCTURE_ALERT_MIN_BARS, STRUCTURE_ALERT_PATH, STRUCTURE_ALERT_WINDOW, structureAlertSwingK,
 } from 'biance-vision-brooks'
 import type { CandleRow, StructureAlertEvent } from 'biance-vision-brooks'
 import { api } from '../api'
@@ -10,7 +9,7 @@ import BrooksChart from '../brooks/BrooksChart'
 import { contentLocale } from '../i18n'
 import { useMarket } from '../market/MarketContext'
 import { fmtDateTime } from '../utils'
-import { formatStructureAlert } from '../market/structureAlertLabels'
+import { formatStructureAlert, structureAlertScaleLabel } from '../market/structureAlertLabels'
 
 export default function StructureAlertDetail({ id, onClose }: { id: string; onClose: () => void }): JSX.Element {
   const { t } = useTranslation('alerts')
@@ -61,8 +60,10 @@ export default function StructureAlertDetail({ id, onClose }: { id: string; onCl
     open: Number(candle.open), high: Number(candle.high), low: Number(candle.low),
     close: Number(candle.close), volume: Number(candle.volume), quoteVolume: Number(candle.quoteVolume), closed: true,
   }))
+  // 命中是按规则自己的摆动尺度评估的：详情图必须用同一尺度重算，否则图上的结构与触发原因对不上
+  const swingK = structureAlertSwingK(event?.swingK)
   const analysis = event && bars.length >= STRUCTURE_ALERT_MIN_BARS
-    ? analyzeBrooks(bars, { ...DEFAULT_OPTIONS, asOf: event.knownAt, locale })
+    ? analyzeBrooks(bars, { swingK, asOf: event.knownAt, locale })
     : null
 
   return (
@@ -78,6 +79,7 @@ export default function StructureAlertDetail({ id, onClose }: { id: string; onCl
           <div><dt>{t('structure.closePrice')}</dt><dd>{event.close}</dd></div>
           <div><dt>Always In</dt><dd>{t(`structure.direction.${event.alwaysIn}`)}</dd></div>
           <div><dt>{t('structure.structure')}</dt><dd>{t(`structure.direction.${event.structure}`)}</dd></div>
+          <div><dt>{t('brooks:swingScale')}</dt><dd>{structureAlertScaleLabel(t, swingK)} · k={swingK}</dd></div>
           <div><dt>{t('structure.version')}</dt><dd>{event.engineVersion}</dd></div>
         </dl>
         {bars.length > 0 && <div className="structure-alert-chart">

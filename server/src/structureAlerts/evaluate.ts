@@ -1,9 +1,9 @@
 import {
-  analyzeBrooks, DEFAULT_OPTIONS, INTERVAL_MS, STRUCTURE_ALERT_MIN_BARS, STRUCTURE_ALERT_WINDOW,
+  analyzeBrooks, DEFAULT_STRUCTURE_ALERT_SWING_K, INTERVAL_MS, STRUCTURE_ALERT_MIN_BARS, STRUCTURE_ALERT_WINDOW,
   STRUCTURE_SIGNAL_KINDS,
 } from 'biance-vision-brooks'
 import type {
-  CandleRow, Direction, SignalKind, StructureAlertInput, StructureAlertInterval, StructureAlertStatus,
+  CandleRow, Direction, SignalKind, StructureAlertInput, StructureAlertInterval, StructureAlertStatus, StructureAlertSwingK,
 } from 'biance-vision-brooks'
 
 export const LIVE_WINDOW_MS = 120_000
@@ -12,6 +12,8 @@ export interface AlertFrame {
   openTime: number
   closeTime: number
   close: string
+  /** 本帧结构事实所用的摆动尺度：同一根 K 线在不同尺度下的结构判定与信号可以不同 */
+  swingK: StructureAlertSwingK
   alwaysIn: Direction
   structure: Direction
   signals: SignalKind[]
@@ -28,6 +30,7 @@ export function latestClosedOpen(at: number, intervalMs: number): number {
 
 export function evaluateAlertFrame(
   candles: CandleRow[], interval: StructureAlertInterval, openTime: number, now: number,
+  swingK: StructureAlertSwingK = DEFAULT_STRUCTURE_ALERT_SWING_K,
 ): FrameResult {
   const intervalMs = INTERVAL_MS[interval]
   const closeTime = openTime + intervalMs - 1
@@ -59,7 +62,7 @@ export function evaluateAlertFrame(
     low: Number(row.low),
     close: Number(row.close),
     volume: row.volume === null ? undefined : Number(row.volume),
-  })), { ...DEFAULT_OPTIONS, asOf: closeTime })
+  })), { swingK, asOf: closeTime })
   if (!analysis) return { status: 'insufficient_data' }
 
   return {
@@ -68,6 +71,7 @@ export function evaluateAlertFrame(
       openTime,
       closeTime,
       close: candles[lastIndex].close,
+      swingK,
       alwaysIn: analysis.alwaysIn.direction,
       structure: analysis.summary.trendStructureDirection,
       signals: analysis.signals

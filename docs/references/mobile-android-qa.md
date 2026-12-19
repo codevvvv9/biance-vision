@@ -40,15 +40,21 @@
 | Release 资产路径修正后构建 | [run 46223158771](https://github.com/codevvvv9/PakePlus-Android/actions/runs/46223158771)：通过，APK 已实际上传 |
 | channel/持久化权限状态 RED | [run 46262329578](https://github.com/codevvvv9/PakePlus-Android/actions/runs/46262329578)：按预期因新 helper 尚未实现而失败 |
 | 全部 Minor 修复与 v0.1.2 | [run 46263134158](https://github.com/codevvvv9/PakePlus-Android/actions/runs/46263134158)：Kotlin 单测、channel/权限状态测试与 release 构建通过 |
-| 可重放补丁 | `deploy/pakeplus/patches/0001-native-alert-notifications.patch`，在干净上游 `5d1e3011...` 上 `git apply --check` 通过 |
-| 构建分支 | `codevvvv9/PakePlus-Android@duckstrat-alerts`；未修改 fork 的 `main` |
+| v0.1.3 结构预警深链 RED | [run 50473374058](https://github.com/codevvvv9/PakePlus-Android/actions/runs/50473374058)：按预期在 `Run Native Unit Tests` 失败，原因仅为新测试引用的 `notificationDeepLink` / `urlFromNotification` 尚未实现 |
+| v0.1.3 实现与构建 | [run 50473637999](https://github.com/codevvvv9/PakePlus-Android/actions/runs/50473637999)：Kotlin 单测、release 构建与 Release 发布通过 |
+| 可重放补丁 | `deploy/pakeplus/patches/0001-native-alert-notifications.patch` 在干净上游 `5d1e3011...` 上 `git apply --check` 通过；`0002-structure-alert-notification-link.patch` 在 0001 之上 `git apply --check` 通过；两者重放后的文件树（`5cdb688e...`）与构建分支 HEAD `ca4b74d` 逐字一致 |
+| 构建分支 | `codevvvv9/PakePlus-Android@duckstrat-alerts`（HEAD `ca4b74d` = v0.1.3，`75487a5` = v0.1.2）；未修改 fork 的 `main` |
 
-最终 APK：
+最终 APK（v0.1.3，取代 v0.1.2）：
 
-- [DuckStrat-v0.1.2.apk](https://github.com/codevvvv9/PakePlus-Android/releases/download/DuckStrat-v0.1.2/DuckStrat-v0.1.2.apk)
-- 大小：2,207,255 bytes
-- SHA-256：`ca6036aa824b48c292fafc185723a4556e9347b54137b081f90960f73203f222`
-- 已下载到本地隔离目录并重新计算 hash，与 Release 资产元数据一致。
+- [DuckStrat-v0.1.3.apk](https://github.com/codevvvv9/PakePlus-Android/releases/download/DuckStrat-v0.1.3/DuckStrat-v0.1.3.apk)
+- 大小：2,207,475 bytes
+- SHA-256：`7a24235a067f0c3ae44ba1d21c37591c3bae38a39f14516aa0ef321c6ecebe8b`
+- 已下载到本地隔离目录重新计算 hash，与 Release 资产 digest 一致；解析包内清单为 `com.duckstrat.alerts`、`versionName 0.1.3`、`versionCode 1003`（v0.1.2 为 `versionCode 1`，已下载核对），因此同包名升级安装时会被 Android 识别为更新。
+
+上一版 APK（已被取代，保留备查）：
+
+- [DuckStrat-v0.1.2.apk](https://github.com/codevvvv9/PakePlus-Android/releases/download/DuckStrat-v0.1.2/DuckStrat-v0.1.2.apk)，2,207,255 bytes，SHA-256 `ca6036aa824b48c292fafc185723a4556e9347b54137b081f90960f73203f222`。
 
 ## 全站移动端补充（2026-11-30）
 
@@ -85,6 +91,37 @@
 - 公网 `/api/health`、官网、登录 Origin 写冒烟正常，worker 行情采集与回补正常。真实临时普通账号完成登录、结构预警选项、规则创建/删除、WS 订阅和 390px 视口验收；临时账号、规则、脚本和备份镜像内测试记录均已清理。
 - 以上是生产基础链路证据，不是 Android 真机、真实外部 Webhook、自然行情命中或完整研究 SSE 流程证据，规格状态继续保持 `implemented`。
 
+## 结构预警摆动尺度与 APK v0.1.3（2026-12-19）
+
+状态：`implemented`，不是 `verified`。本仓库改动经 PR 合入 main，随 `v0.28.0` 发版；生产验收记录见文末对应小节。
+
+### 摆动尺度（网页 + 服务端）
+
+客户反馈结构预警没有「微观 / 精细 / 标准 / 主要」选项。此前规则评估写死标准尺度（`DEFAULT_OPTIONS`，k=3）。本次改为一条规则一个尺度，默认标准，与 `/brooks` 页同一组选项和词典：
+
+- 规则条件新增 `swingK`（1 / 2 / 3 / 5，其他值 400）；worker 按规则尺度调用结构引擎，帧缓存按「收盘时间 + 尺度」分键，同尺度规则共用一帧；改尺度与改其他条件一样重置评估基线。
+- 尺度只影响结构判定与楔形、双顶双底、MTR；Always In 与冲刺在任何尺度下结果一致，表单下方有说明文字。
+- 规则列表、命中历史、详情证据区与 Webhook 文案注明尺度；详情 K 线图按命中自己的尺度重算。
+- 尺度上线前落库的规则与证据没有 `swingK`，读出时按标准处理，不需要数据迁移；数据库集成检查覆盖旧数据归一、启停与等价编辑不重置、改尺度重置。
+
+本轮执行结果：
+
+- `pnpm structure:check`：19 项通过（原 16 项 + 新增 3 项：尺度缺省与非法值及旧数据归一、四尺度确认时点（同一双顶 k=1/2/3/5 分别在第二顶后第 30/31/32/34 根确认且不提前）、Webhook 文案尺度）。
+- `pnpm structure:db-check`：通过（一次性 PostgreSQL 17 容器，跑完即删）。新增断言：同收盘不同尺度各算一帧、创建不补报历史、旧规则按标准读出、等价编辑保留基线、改尺度重置、非法尺度 400、证据与 Webhook 文案带尺度。
+- `pnpm structure:ui-check`：通过。新增断言：默认选中标准、切到微观后保存的请求体带 `swingK: 1`、列表显示「微观尺度」、编辑回填、通知正文与详情证据区带尺度。
+- `pnpm mobile:check`、`pnpm check:i18n`、`pnpm typecheck`、`pnpm build`：通过。
+
+### APK v0.1.3
+
+APK 顶层加载线上站点、不打包前端，所以摆动尺度本身随网页发版生效，不依赖新 APK。新 APK 带两项原生更新：
+
+- 结构预警通知按站内路径直达命中详情。网页在 App 提供 `showNotificationForPath` 时传入 `/alerts?tab=structure&event=<id>`，否则回退到旧的交易对深链；原生只接受白名单路径（价格预警、结构预警列表、单条命中），点击通知时再按完整地址逐字校验。v0.1.2 及更早的 App 点击结构预警通知会落在价格预警页。
+- `ppworker.cjs` 由版本号换算 `versionCode`（0.1.3 → 1003）。此前三个版本的 `versionCode` 都是模板默认的 1，本次解析两版 APK 清单已核对。
+
+构建沿用 v0.1.x 的先红后绿流程，运行链接与资产校验见上文「PakePlus 原生构建」。通知渠道显示名由「价格预警」改为「预警通知」（channel id 不变，用户已有设置保留）。
+
+这些结果不构成以下证据：Android 真机上的升级安装、通知点击进入结构预警详情、渠道更名显示、旧版 App 的回退表现，以及生产自然行情下不同尺度的命中差异。
+
 ## 尚未完成的验收
 
 以下项目没有被本次证据证明，不能写成通过：
@@ -95,10 +132,12 @@
 - 尚未验证 App 进程被杀后的真实行为。只有配置并验证受控 Webhook 后，才能声明存在进程外提醒；未配置时此能力不可用。
 - 当前 Release 使用 PakePlus 模板的测试签名，仅适合个人/内部测试。正式分发前必须换成用户私有签名并重新构建。
 - 目标网络的 GeoIP/Origin 准入仍需在真机验证；不得为让 APK 可用而关闭现有地区或来源策略。
+- 摆动尺度发版后，仍需用真实账号创建非标准尺度规则，在生产自然行情下观察命中与延迟。
+- v0.1.3 未在 Android 真机验证：从 v0.1.2 升级安装、结构预警通知点击进入命中详情、渠道显示名更新，以及 v0.1.2 旧版 App 在新网页下的回退表现。
 
 ## 后续验收顺序
 
 1. 用生产受控规则等待自然命中并测量收盘延迟；需要时另补完整研究 SSE 流程验收。
-2. 在 Android 13+ 真机安装上述 APK，按 `deploy/pakeplus/README.md` 清单完成权限、通知、深链、旋转和重连检查。
+2. 在 Android 13+ 真机安装上述 v0.1.3 APK（覆盖安装 v0.1.2），按 `deploy/pakeplus/README.md` 清单完成权限、通知、深链、旋转和重连检查。
 3. 如需进程外提醒，配置并验证独立 Webhook；否则明确保持不可用。
 4. 全部真实验收通过后，将本文件和 `docs/specs/ui.md` 状态升级为 `verified`。

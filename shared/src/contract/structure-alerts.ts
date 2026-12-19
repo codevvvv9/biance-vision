@@ -9,10 +9,15 @@ export const STRUCTURE_ALERT_SIGNALS = ['wedge_top', 'wedge_bottom', 'double_top
 export const STRUCTURE_ALERT_PROVIDERS = ['ftqq', 'wecom', 'feishu'] as const
 export const STRUCTURE_ALERT_WINDOW = 500
 export const STRUCTURE_ALERT_MIN_BARS = 30
+/** 摆动尺度（左右各 k 根 K 线确认摆动点），与 /brooks 页的尺度选项一致 */
+export const STRUCTURE_ALERT_SWING_K = [1, 2, 3, 5] as const
+/** 摆动尺度上线前保存的规则与命中一律按标准尺度评估 */
+export const DEFAULT_STRUCTURE_ALERT_SWING_K = 3
 
 export type StructureAlertInterval = (typeof STRUCTURE_ALERT_INTERVALS)[number]
 export type StructureAlertSignal = (typeof STRUCTURE_ALERT_SIGNALS)[number]
 export type StructureAlertProvider = (typeof STRUCTURE_ALERT_PROVIDERS)[number]
+export type StructureAlertSwingK = (typeof STRUCTURE_ALERT_SWING_K)[number]
 
 export const STRUCTURE_SIGNAL_KINDS = {
   wedge_top: ['WEDGE_TOP'],
@@ -31,9 +36,21 @@ export const StructureAlertInputSchema = z.object({
   alwaysIn: z.array(z.enum(STRUCTURE_ALERT_DIRECTIONS)).max(2),
   structure: z.array(z.enum(STRUCTURE_ALERT_DIRECTIONS)).max(2),
   signals: z.array(z.enum(STRUCTURE_ALERT_SIGNALS)).max(6),
+  swingK: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(5)]).default(DEFAULT_STRUCTURE_ALERT_SWING_K),
 }).strict().refine((input) => input.alwaysIn.length + input.structure.length + input.signals.length > 0)
 
 export type StructureAlertInput = z.infer<typeof StructureAlertInputSchema>
+/** 落库的规则条件：摆动尺度上线前写入的行没有 swingK，读出时须经 toStructureAlertInput 归一 */
+export type StoredStructureAlertInput = Omit<StructureAlertInput, 'swingK'> & { swingK?: StructureAlertSwingK }
+
+export function structureAlertSwingK(value: unknown): StructureAlertSwingK {
+  return (STRUCTURE_ALERT_SWING_K as readonly unknown[]).includes(value) ? value as StructureAlertSwingK : DEFAULT_STRUCTURE_ALERT_SWING_K
+}
+
+export function toStructureAlertInput(conditions: StoredStructureAlertInput): StructureAlertInput {
+  return { ...conditions, swingK: structureAlertSwingK(conditions.swingK) }
+}
+
 export type StructureAlertStatus = 'waiting_close' | 'waiting_gap' | 'insufficient_data' | 'monitoring'
 export type StructureAlertDelivery = 'unconfigured' | 'pending' | 'sent' | 'failed' | 'cancelled'
 
@@ -56,6 +73,8 @@ export interface StructureAlertEvent {
   alwaysIn: Direction
   structure: Direction
   matchedSignals: SignalKind[]
+  /** 该条命中评估时所用的摆动尺度；上线前的历史记录读出为标准 */
+  swingK: StructureAlertSwingK
   engineVersion: string
   delivery: StructureAlertDelivery
 }
