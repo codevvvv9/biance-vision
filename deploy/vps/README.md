@@ -126,10 +126,24 @@ bash deploy/vps/migrate-remote.sh
 
 ## 6. 日常运维
 
-- **升级**：本地过 `pnpm release:gate` → 打 tag → 服务器 `BV_VERSION=0.2.y docker compose -f docker-compose.yml -f deploy/vps/compose.override.yml pull && ... up -d`（镜像 tag 不带 v 前缀）。
+- **升级**：本地过 `pnpm release:gate` → 打 tag → 服务器执行发版脚本（见 §6.1）。镜像 tag 不带 v 前缀，由脚本的 `BV_VERSION` 参数决定。
 - **备份**：cron 每周 `docker exec biance-vision-postgres pg_dump -U postgres -d biance_vision -Fc | gzip > /var/backups/biance-$(date +%F).dump.gz`；轻量套餐自带快照功能，换机/重装前先打一张。
 - **到期与流量**：轻量套餐到期停机（记得续费）；流量超额按量计费，偶尔看一眼用量页。
 - **embedding 服务**（内部 embedding 代理，国内 IP）从香港/日本访问可达，延迟约 50–100ms，只影响知识入库/检索；行情链路不经它。
+
+### 6.1 发版脚本与镜像来源的唯一真相
+
+```bash
+# 服务器上（仓库检出内）：
+git fetch origin --tags && git checkout v<版本>      # 先拿到这一版的部署文件与脚本
+bash deploy/vps/release.sh <版本>                     # 例：bash deploy/vps/release.sh 0.29.0
+```
+
+脚本按固定顺序执行，起栈前任一步失败都不会动线上：预检（tag 存在、工作区干净、磁盘）→ 清未使用镜像 → `pg_dump` 备份到 `backups/` → 切 tag 并改 `.env` 的 `BV_VERSION` → 拉三个镜像并核对 compose 解析到的镜像 tag → 等无人在线的空档（`RELEASE_WAIT_QUIET`，默认 120 秒，超时照常重启）→ `up -d` → migrate 退出码为 0 → 本机与公网 health → 带 Origin 的写冒烟 → 清旧镜像。回滚：把 `.env` 的 `BV_VERSION` 改回上一版后重新执行脚本。
+
+**镜像来源只有一个：`.env` 的 `BV_VERSION`。** compose 文件固定为 `docker-compose.yml` + `deploy/vps/compose.override.yml`，脚本显式用 `-f` 指定，不读 `.env` 的 `COMPOSE_FILE`。服务器的 `COMPOSE_FILE` 也应保持为这两个文件——2026-12-19 发现它曾多叠一层按 digest 固定旧镜像的 `deploy/release.override.yml`，任何不带 `-f` 的 `docker compose up -d` 都会把线上回滚到那一层钉住的旧版本。若 `grep ^COMPOSE_FILE .env` 还有第三个文件，把它移除并删除对应文件。对同一个 tag 重跑 Release 之后，同样用脚本重新发版即可（按 tag 重新拉取）。
+
+`deploy/oracle/compose.override.yml` 与本目录的同名文件内容一致，修改时两份同步。
 
 ## 7. 与 Oracle 免费层怎么选
 
