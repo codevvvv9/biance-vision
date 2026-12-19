@@ -68,6 +68,14 @@ export const RO_TABLES = [
 ] as const
 
 /**
+ * user-api 只追加（可 INSERT，不可读/改/删）：诊断收件箱由各进程的 diagnosticSink 直接 INSERT，
+ * 读取与 14 天清理只在 worker / admin-api（owner）。
+ * 2026-12-19 修复：此前既不在白名单、迁移 0031 也只授了聚合函数 → user-api 的 4xx/5xx 诊断写入
+ * 一直 42501，重试后被丢弃（「诊断写入失败」告警）。
+ */
+export const INSERT_ONLY_TABLES = ['observability_inbox'] as const
+
+/**
  * user-api 无任何权限（纯管理域；S4 验收断言 INSERT 被拒）：
  * eval_datasets / eval_runs / agent_versions / knowledge_manifest_entries；
  * 安全状态表（P1-2）同样无 DML——限流计数只经受控函数 EXECUTE（迁移内授权）。
@@ -106,6 +114,8 @@ export async function syncDbUserRole(db: {
   await db.unsafe(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ${RW_TABLES.join(', ')} TO ${DB_USER_ROLE};`)
   n += 1
   await db.unsafe(`GRANT SELECT ON TABLE ${RO_TABLES.join(', ')} TO ${DB_USER_ROLE};`)
+  n += 1
+  await db.unsafe(`GRANT INSERT ON TABLE ${INSERT_ONLY_TABLES.join(', ')} TO ${DB_USER_ROLE};`)
   n += 1
   // pgboss 队列 schema（owner=biance_app，由 worker 侧 pg-boss 建表/迁移）：
   // user-api 以 biance_user 入队/查询需要 USAGE+DML；schema 尚未建（全新库首启
