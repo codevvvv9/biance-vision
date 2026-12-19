@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import {
-  STRUCTURE_ALERT_INTERVALS, STRUCTURE_ALERT_MARKETS, STRUCTURE_ALERT_PATH, StructureAlertInputSchema, toStructureAlertInput,
+  STRUCTURE_ALERT_INTERVALS, STRUCTURE_ALERT_MARKETS, STRUCTURE_ALERT_PATH, STRUCTURE_ALERT_SIGNALS,
+  StructureAlertInputSchema, toStructureAlertInput,
 } from 'biance-vision-brooks'
 import type {
   StructureAlertInput, StructureAlertRule, StructureAlertSettings, StoredStructureAlertInput,
@@ -36,7 +37,8 @@ async function parseInput(body: unknown): Promise<StructureAlertInput> {
   input.intervals = STRUCTURE_ALERT_INTERVALS.filter((interval) => input.intervals.includes(interval))
   input.alwaysIn = [...new Set(input.alwaysIn)].sort()
   input.structure = [...new Set(input.structure)].sort()
-  input.signals = [...new Set(input.signals)].sort()
+  // 按契约顺序去重保存（常用在前、进阶在后），列表展示与表单顺序一致
+  input.signals = STRUCTURE_ALERT_SIGNALS.filter((signal) => input.signals.includes(signal))
   const supported = await supportedSeries()
   if (!input.intervals.every((interval) => supported.some((row) =>
     row.symbol === input.symbol && row.marketType === input.marketType && row.interval === interval))) {
@@ -48,7 +50,9 @@ async function parseInput(body: unknown): Promise<StructureAlertInput> {
 /** 参与命中判定的全部条件（含摆动尺度）：任一项变化都须重置评估基线，旧尺度下的匹配状态不能带入新规则 */
 function conditionKey(conditions: StoredStructureAlertInput) {
   const { symbol, marketType, intervals, alwaysIn, structure, signals, swingK } = toStructureAlertInput(conditions)
-  return JSON.stringify([symbol, marketType, intervals, alwaysIn, structure, signals, swingK])
+  // 各组先排序再比较：同一组条件的不同保存顺序（进阶信号上线前的规则按字母序保存）不算改动
+  return JSON.stringify([symbol, marketType, [...intervals].sort(), [...alwaysIn].sort(),
+    [...structure].sort(), [...signals].sort(), swingK])
 }
 
 function toRule(rule: typeof rules.$inferSelect, rows: (typeof periods.$inferSelect)[]): StructureAlertRule {

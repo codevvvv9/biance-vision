@@ -177,4 +177,6 @@ worker 以连续的 30 至 500 根已收盘 K 线评估，研究信号只采用�
 
 规则条件带摆动尺度 `swingK`（1 微观 / 2 精细 / 3 标准 / 5 主要，与 `/brooks` 页同一组尺度，契约见 `shared/src/contract/structure-alerts.ts`），缺省为标准 3，一条规则一个尺度。worker 按规则自己的尺度调用结构引擎：同一收盘时间在不同尺度下各算一帧，同尺度的规则共用一帧。尺度只改变结构判定与依赖摆动点的研究信号（楔形、双顶双底、MTR），Always In 与冲刺在任何尺度下结果一致。尺度是命中判定条件的一部分：修改尺度与修改其他条件一样重置评估基线，旧尺度下的匹配状态不会带入新规则。命中证据记录评估所用的 `swingK`，详情图按同一尺度重算，Webhook 文案注明尺度。尺度上线前落库的规则与证据没有 `swingK`，读出时一律按标准处理（`toStructureAlertInput` / `structureAlertSwingK`），不需要数据迁移。
 
+研究信号选项共 16 个，分常用（楔顶、楔底、双顶、双底、MTR、冲刺）与进阶（H2、L2、ii 向上/向下突破、区间向上/向下突破、外包多头/空头反转、上破空头趋势线、下破多头趋势线）两组，映射到引擎信号种类见 `STRUCTURE_SIGNAL_KINDS`。它们同属一组命中条件：任一被勾选的信号在该根 K 线收盘确认即命中，常用与进阶之间没有优先级。引擎的 `TLB_BULL` 是空头趋势线被收盘上穿，对应选项 `tlb_up`。服务端保存时按契约顺序去重（常用在前），条件比较与顺序无关；证据里的 `matchedSignals` 可能是全部引擎信号种类，推送与界面按 `StructureAlertSignalKind` 映射名称，映射表由类型保证覆盖每个可预警信号。
+
 管理端 `GET /api/admin/observability/overview` 的 `structureAlerts` 汇总最近 24 小时命中及平均/最大收盘延迟、启用规则的四类周期状态、最旧评估时间，以及 Webhook 待投递/失败数、最旧待投递时间和最大尝试次数；数据库不可用时该字段缺省，前端显示明确降级而非伪造零值。专项命令为 `pnpm structure:check`（纯回放）、`pnpm structure:db-check`（独立 PG）和 `pnpm structure:ui-check`（自启动隔离 Vite 的 Chromium 回归）。
