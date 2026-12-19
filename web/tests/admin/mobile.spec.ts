@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test'
 import { expect, test, type Page } from './fixtures'
 import { membership, plan, refresh } from './membership-data'
 
@@ -82,11 +83,18 @@ test('wide tables scroll in a named keyboard-focusable region, not the page', as
 
 test('knowledge upload and document drawers fit a phone and keep their actions reachable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
+  await page.clock.install()
   await page.goto('/admin/knowledge')
+  // 冻结页面时钟后再打开弹窗/抽屉，复现高负载机器上的时序（2026-12-19 发版门禁因此偶发失败）：
+  // 开场动画要等下一帧才开播，而「可见」与截图（只快进已在播放的动画）都等不到那一帧，
+  // 动画在截图之后才开播——不等它结束就量尺寸，量到的是缩放途中的控件。
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   await page.getByRole('button', { name: '上传资料', exact: true }).click()
   let dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   await page.screenshot({ animations: 'disabled' })
+  await page.clock.resume()
+  await expectDialogOpenAnimation(dialog, 'knowledge upload dialog')
   await expectNoOuterOverflow(page, 320, 'knowledge upload dialog')
   expect(await smallTargets(dialog)).toEqual([])
   let box = await dialog.boundingBox()
@@ -94,10 +102,13 @@ test('knowledge upload and document drawers fit a phone and keep their actions r
   expect(box!.x).toBeGreaterThanOrEqual(0)
   expect(box!.x + box!.width).toBeLessThanOrEqual(320)
   await page.getByRole('button', { name: /close|关闭/i }).click()
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   await page.getByRole('button', { name: '结构分析方法与二次入场.pdf', exact: true }).click()
   dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   await page.screenshot({ animations: 'disabled' })
+  await page.clock.resume()
+  await expectDialogOpenAnimation(dialog, 'knowledge document drawer')
   await expectNoOuterOverflow(page, 320, 'knowledge document drawer')
   expect(await smallTargets(dialog)).toEqual([])
   box = await dialog.boundingBox()
@@ -106,16 +117,25 @@ test('knowledge upload and document drawers fit a phone and keep their actions r
   expect(box!.x + box!.width).toBeLessThanOrEqual(320)
 })
 
-async function expectPhoneDialog(page: Page, label: string) {
-  const dialog = page.getByRole('dialog').last()
-  await expect(dialog).toBeVisible()
-  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+/**
+ * 等弹窗/抽屉的开场动画真正结束再量尺寸；`toBeVisible` 在动画开播前就已成立。
+ * 「位移归零、没有未完成的动画」在动画开播前同样成立，所以还要求 rc-motion 的生命周期类
+ * （*-appear / *-enter / *-leave 及其 -start / -active）已经摘掉——它们从首次渲染起就在，动画结束才移除。
+ */
+async function expectDialogOpenAnimation(dialog: Locator, label: string) {
   await expect.poll(() => dialog.evaluate(element => {
     const target = element.closest('.ant-drawer-content-wrapper') ?? element.querySelector('.ant-modal') ?? element
     const matrix = new DOMMatrixReadOnly(getComputedStyle(target).transform)
+    const opening = [...target.classList].some(name => /-(appear|enter|leave)(-(start|active))?$/.test(name))
     const animations = target.getAnimations({ subtree: true }).filter(animation => animation.effect?.getTiming().iterations !== Infinity)
-    return matrix.a === 1 && matrix.d === 1 && Math.abs(matrix.m41) < 1 && Math.abs(matrix.m42) < 1 && animations.every(animation => animation.playState === 'finished')
+    return !opening && matrix.a === 1 && matrix.d === 1 && Math.abs(matrix.m41) < 1 && Math.abs(matrix.m42) < 1 && animations.every(animation => animation.playState === 'finished')
   }), `${label} opening animation`).toBe(true)
+}
+
+async function expectPhoneDialog(page: Page, label: string) {
+  const dialog = page.getByRole('dialog').last()
+  await expect(dialog).toBeVisible()
+  await expectDialogOpenAnimation(dialog, label)
   await expectNoOuterOverflow(page, 320, label)
   const box = await dialog.boundingBox()
   expect(box, label).not.toBeNull()
