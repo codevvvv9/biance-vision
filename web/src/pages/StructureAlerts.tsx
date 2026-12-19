@@ -1,13 +1,14 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import {
-  DEFAULT_STRUCTURE_ALERT_SWING_K, STRUCTURE_ALERT_DIRECTIONS, STRUCTURE_ALERT_INTERVALS, STRUCTURE_ALERT_MARKETS,
-  STRUCTURE_ALERT_PATH, STRUCTURE_ALERT_SIGNALS, STRUCTURE_ALERT_SWING_K, StructureAlertInputSchema, structureAlertEventPath,
-  structureAlertSwingK,
+  DEFAULT_STRUCTURE_ALERT_SWING_K, STRUCTURE_ALERT_ADVANCED_SIGNALS, STRUCTURE_ALERT_COMMON_SIGNALS,
+  STRUCTURE_ALERT_DIRECTIONS, STRUCTURE_ALERT_INTERVALS, STRUCTURE_ALERT_MARKETS, STRUCTURE_ALERT_PATH,
+  STRUCTURE_ALERT_SWING_K, StructureAlertInputSchema, structureAlertEventPath, structureAlertSwingK,
 } from 'biance-vision-brooks'
 import type {
-  StructureAlertEvent, StructureAlertInput, StructureAlertRule, StructureAlertSettings,
+  StructureAlertEvent, StructureAlertInput, StructureAlertRule, StructureAlertSettings, StructureAlertSignal,
 } from 'biance-vision-brooks'
 import { api } from '../api'
 import NotificationButton from '../components/NotificationButton'
@@ -53,6 +54,70 @@ function Choices<T extends string>({ title, items, selected, set, label, disable
             {label(item)}
           </label>
         ))}
+      </div>
+    </fieldset>
+  )
+}
+
+/** 进阶信号在表单里的类别分组（纯展示顺序，不参与命中判定） */
+const ADVANCED_SIGNAL_GROUPS: readonly {
+  id: 'entry' | 'breakout' | 'reversal' | 'trendline'
+  signals: readonly StructureAlertSignal[]
+}[] = [
+  { id: 'entry', signals: ['h2', 'l2'] },
+  { id: 'breakout', signals: ['ii_breakout_up', 'ii_breakout_down', 'tr_breakout_up', 'tr_breakout_down'] },
+  { id: 'reversal', signals: ['ob_reversal_up', 'ob_reversal_down'] },
+  { id: 'trendline', signals: ['tlb_up', 'tlb_down'] },
+]
+
+function isAdvancedSignal(signal: StructureAlertSignal): boolean {
+  return (STRUCTURE_ALERT_ADVANCED_SIGNALS as readonly StructureAlertSignal[]).includes(signal)
+}
+
+/**
+ * 研究信号：常用 6 项直接列出；进阶 10 项默认折叠在「更多信号」里（手机上表单不至于过长），
+ * 展开后按类别分行。两组同属一组条件：组内任一命中即触发。
+ */
+function SignalChoices({ t, selected, set }: {
+  t: TFunction
+  selected: StructureAlertInput['signals']
+  set: (next: StructureAlertInput['signals']) => void
+}): JSX.Element {
+  const [expanded, setExpanded] = useState(false)
+  const chosen = selected.filter(isAdvancedSignal).length
+  // 规则里已勾选进阶信号时自动展开，避免已勾选项藏在折叠区里
+  useEffect(() => { if (chosen > 0) setExpanded(true) }, [chosen])
+  const toggle = (signal: StructureAlertSignal, on: boolean): void =>
+    set(on ? [...selected, signal] : selected.filter((old) => old !== signal))
+  const option = (signal: StructureAlertSignal, tip?: string) => (
+    <label key={signal} title={tip}>
+      <input type="checkbox" checked={selected.includes(signal)} onChange={(change) => toggle(signal, change.target.checked)} />
+      {t(`structure.signal.${signal}`)}
+    </label>
+  )
+  return (
+    <fieldset className="structure-alert-choices">
+      <legend>{t('structure.signals')}</legend>
+      <div>{STRUCTURE_ALERT_COMMON_SIGNALS.map((signal) => option(signal))}</div>
+      <button type="button" className="btn btn-ghost btn-sm structure-alert-more" aria-expanded={expanded}
+        aria-controls="structure-alert-advanced" onClick={() => setExpanded((old) => !old)}>
+        {t('structure.moreSignals', { count: STRUCTURE_ALERT_ADVANCED_SIGNALS.length })}
+        {chosen > 0 && <span className="structure-alert-more-count">{t('structure.moreSignalsSelected', { count: chosen })}</span>}
+        <svg className="structure-alert-more-icon" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <div className="structure-alert-new" id="structure-alert-advanced" hidden={!expanded}>
+        <div className="structure-alert-advanced">
+          <p className="structure-alert-advanced-title">{t('structure.advancedSignals')}</p>
+          {ADVANCED_SIGNAL_GROUPS.map((group) => (
+            <Fragment key={group.id}>
+              <span>{t(`structure.signalGroup.${group.id}`)}</span>
+              <div>{group.signals.map((signal) => option(signal, t(`structure.signalTip.${signal}`)))}</div>
+            </Fragment>
+          ))}
+        </div>
+        <p className="structure-alert-advanced-hint dim">{t('structure.advancedHint')}</p>
       </div>
     </fieldset>
   )
@@ -265,8 +330,7 @@ export default function StructureAlerts(): JSX.Element {
             set={(alwaysIn) => setForm((old) => ({ ...old, alwaysIn }))} label={(value) => t(`structure.direction.${value}`)} />
           <Choices title={t('structure.structure')} items={STRUCTURE_ALERT_DIRECTIONS} selected={form.structure}
             set={(structure) => setForm((old) => ({ ...old, structure }))} label={(value) => t(`structure.direction.${value}`)} />
-          <Choices title={t('structure.signals')} items={STRUCTURE_ALERT_SIGNALS} selected={form.signals}
-            set={(signals) => setForm((old) => ({ ...old, signals }))} label={(value) => t(`structure.signal.${value}`)} />
+          <SignalChoices t={t} selected={form.signals} set={(signals) => setForm((old) => ({ ...old, signals }))} />
           <div className="structure-alert-actions">
             <button type="submit" className="btn btn-primary" disabled={busy || !series?.length}>{t('structure.saveRule')}</button>
             {editing && <button type="button" className="btn btn-ghost" onClick={() => { setEditing(null); setForm(emptyRule(query)) }}>

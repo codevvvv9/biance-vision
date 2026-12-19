@@ -140,6 +140,12 @@ test('Postgres, rule ownership, two intervals, durable dedupe and Webhook recove
     assert.equal(sharedEvaluations, 1, 'two rules share one engine frame for the same series and close')
     assert.equal((await send('DELETE', '/' + sharedId)).statusCode, 200)
 
+    // 进阶信号与常用信号同组：保存时去重并按契约顺序（常用在前）落库
+    const advanced = await send('POST', '', { ...conditions, intervals: ['1m'], alwaysIn: [], signals: ['h2', 'double_top', 'h2'] })
+    assert.equal(advanced.statusCode, 201, advanced.body)
+    assert.deepEqual(advanced.json().rule.signals, ['double_top', 'h2'])
+    await send('DELETE', '/' + advanced.json().rule.id)
+
     // 摆动尺度是评估参数：同一收盘时间不同尺度各算一帧；省略尺度即标准；创建当刻任何尺度都不补报历史命中
     const oneMinute = { symbol, marketType: 'usdm_perp', interval: '1m', priceType: 'trade' } as const
     const micro = await send('POST', '', { ...conditions, intervals: ['1m'], swingK: 1 })

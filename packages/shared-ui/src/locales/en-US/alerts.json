@@ -120,6 +120,10 @@
     "timeframes": "Timeframes",
     "structure": "Trend structure",
     "signals": "Research signals",
+    "moreSignals": "More signals ({{count}})",
+    "moreSignalsSelected": "{{count}} selected",
+    "advancedSignals": "Advanced signals",
+    "advancedHint": "Advanced signals belong to the same group as the common signals above: any match within the group triggers an alert, so the more you tick, the more alerts you get.",
     "saveRule": "Save rule",
     "cancel": "Cancel",
     "loading": "Loading…",
@@ -178,7 +182,35 @@
       "mtr_bull": "Bullish MTR",
       "mtr_bear": "Bearish MTR",
       "spike_up": "Upward spike",
-      "spike_down": "Downward spike"
+      "spike_down": "Downward spike",
+      "h2": "H2 bull second entry",
+      "l2": "L2 bear second entry",
+      "ii_breakout_up": "ii upside breakout",
+      "ii_breakout_down": "ii downside breakout",
+      "tr_breakout_up": "Trading-range upside breakout",
+      "tr_breakout_down": "Trading-range downside breakout",
+      "ob_reversal_up": "Outside-bar bull reversal",
+      "ob_reversal_down": "Outside-bar bear reversal",
+      "tlb_up": "Close above the bear trend line",
+      "tlb_down": "Close below the bull trend line"
+    },
+    "signalGroup": {
+      "entry": "Second entries",
+      "breakout": "Breakouts",
+      "reversal": "Reversal follow-through",
+      "trendline": "Trend lines"
+    },
+    "signalTip": {
+      "h2": "Second entry attempt in a bull trend pullback: confirmed when the bar closes above the previous high",
+      "l2": "Second entry attempt in a bear trend bounce: confirmed when the bar breaks below the previous low",
+      "ii_breakout_up": "After two inside bars in a row, a close above the pattern high",
+      "ii_breakout_down": "After two inside bars in a row, a close below the pattern low",
+      "tr_breakout_up": "After a trading range of at least 10 bars, a trend bar closing above the range high",
+      "tr_breakout_down": "After a trading range of at least 10 bars, a trend bar closing below the range low",
+      "ob_reversal_up": "The bar after an outside bar closes above the outside bar's high",
+      "ob_reversal_down": "The bar after an outside bar closes below the outside bar's low",
+      "tlb_up": "A close above the bear trend line. A warning only: about half the time the trend resumes",
+      "tlb_down": "A close below the bull trend line. A warning only: about half the time the trend resumes"
     },
     "period": {
       "waiting_close": "Waiting for close",

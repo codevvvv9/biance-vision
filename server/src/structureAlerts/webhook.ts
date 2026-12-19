@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
 import { and, asc, eq, lte } from 'drizzle-orm'
 import { DEFAULT_STRUCTURE_ALERT_SWING_K, structureAlertEventPath, structureAlertSwingK } from 'biance-vision-brooks'
-import type { StructureAlertProvider, StructureAlertSwingK } from 'biance-vision-brooks'
+import type { StructureAlertProvider, StructureAlertSignalKind, StructureAlertSwingK } from 'biance-vision-brooks'
 import { requireDb } from '../market/common.js'
 import { log } from '../logger.js'
 import { deliveries, events, settings } from './models.js'
@@ -90,10 +90,8 @@ export async function sendWebhook(setting: StoredAlertSettings, event?: StoredAl
         event.evidence.rule.marketType === 'spot' ? '币安现货' : '币安 USDT 永续',
         `摆动尺度 ${SWING_K_TEXT[swingK]}（k=${swingK}）`,
         `收盘 ${new Date(event.evidence.knownAt).toISOString()} · ${event.evidence.close}`,
-        event.evidence.matchedSignals.map((kind) => ({
-          DOUBLE_TOP: '双顶', DOUBLE_BOTTOM: '双底', WEDGE_TOP: '楔顶', WEDGE_BOTTOM: '楔底',
-          MTR_BULL: '多头 MTR', MTR_BEAR: '空头 MTR', SPIKE_UP: '向上冲刺', SPIKE_DOWN: '向下冲刺',
-        } as Record<string, string>)[kind] ?? kind).join('、') ||
+        // 证据来自 jsonb（类型是全部引擎信号种类）：按字符串安全查表，查不到的回落为种类名
+        event.evidence.matchedSignals.map((kind) => (SIGNAL_TEXT as Record<string, string | undefined>)[kind] ?? kind).join('、') ||
           `Always In ${directionText(event.evidence.alwaysIn)} · 结构 ${directionText(event.evidence.structure)}`,
         eventLink,
       ].join('\n')
@@ -130,6 +128,17 @@ function directionText(direction: string): string {
 
 /** 推送文案与界面词典（brooks:scales.<k>.t）保持同一组名称 */
 const SWING_K_TEXT: Record<StructureAlertSwingK, string> = { 1: '微观', 2: '精细', 3: '标准', 5: '主要' }
+
+/** 推送文案里各信号的名称，与界面词典 alerts:structure.signal.<id> 一致；Record 类型保证新增可预警信号时这里必须同步 */
+const SIGNAL_TEXT: Record<StructureAlertSignalKind, string> = {
+  DOUBLE_TOP: '双顶', DOUBLE_BOTTOM: '双底', WEDGE_TOP: '楔顶', WEDGE_BOTTOM: '楔底',
+  MTR_BULL: '多头 MTR', MTR_BEAR: '空头 MTR', SPIKE_UP: '向上冲刺', SPIKE_DOWN: '向下冲刺',
+  H2: 'H2 多头二次进场', L2: 'L2 空头二次进场',
+  II_BREAKOUT_UP: 'ii 向上突破', II_BREAKOUT_DOWN: 'ii 向下突破',
+  TR_BREAKOUT_UP: '区间向上突破', TR_BREAKOUT_DOWN: '区间向下突破',
+  OB_REVERSAL_UP: '外包多头反转', OB_REVERSAL_DOWN: '外包空头反转',
+  TLB_BULL: '上破空头趋势线', TLB_BEAR: '下破多头趋势线',
+}
 
 const MAX_ATTEMPTS = 3
 const LEASE_MS = 90_000

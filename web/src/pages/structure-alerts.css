@@ -96,6 +96,63 @@
   .structure-alert-scale .interval-group button { padding-inline: 8px; }
 }
 
+/* 进阶信号：常用一行保持不动，新信号折叠在「更多信号」里；展开后左侧类别名 + 右侧该类选项 */
+.structure-alert-more { margin-top: 2px; }
+.structure-alert-more-count {
+  margin-left: 4px;
+  font-family: var(--mono);
+  color: var(--text-2);
+}
+.structure-alert-more-icon {
+  margin-left: 2px;
+  transition: transform 0.15s;
+}
+.structure-alert-more[aria-expanded='true'] .structure-alert-more-icon { transform: rotate(180deg); }
+
+.structure-alert-new {
+  position: relative;
+  width: 100%;
+  margin-top: 6px;
+}
+/* 这是容器而不是一行选项：须压过 `.structure-alert-choices > div` 的 flex 排布，并让 hidden 生效 */
+.structure-alert-choices > .structure-alert-new { display: block; }
+.structure-alert-choices > .structure-alert-new[hidden] { display: none; }
+.structure-alert-advanced {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  gap: 4px 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, #38414b);
+}
+.structure-alert-advanced-title {
+  grid-column: 1 / -1;
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+.structure-alert-advanced > span {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 34px;
+}
+.structure-alert-advanced > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.structure-alert-advanced label { display: flex; align-items: center; gap: 6px; min-height: 34px; }
+.structure-alerts p.structure-alert-advanced-hint {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 8px 0 2px;
+}
+@media (max-width: 479px) {
+  .structure-alert-advanced { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .structure-alert-advanced > span { line-height: 24px; }
+}
+
 .structure-alert-choices label { display: flex; align-items: center; gap: 6px; min-height: 34px; }
 .structure-alert-list { list-style: none; padding: 0; margin: 0; }
 .structure-alert-list > li,

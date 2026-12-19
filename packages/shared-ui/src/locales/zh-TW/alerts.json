@@ -120,6 +120,10 @@
     "timeframes": "週期",
     "structure": "結構判定",
     "signals": "研究訊號",
+    "moreSignals": "更多訊號（{{count}}）",
+    "moreSignalsSelected": "已選 {{count}}",
+    "advancedSignals": "進階訊號",
+    "advancedHint": "進階訊號與上方常用訊號同屬「研究訊號」一組：組內任一命中即觸發，勾選越多提醒越多。",
     "saveRule": "儲存規則",
     "cancel": "取消",
     "loading": "載入中…",
@@ -178,7 +182,35 @@
       "mtr_bull": "多頭 MTR",
       "mtr_bear": "空頭 MTR",
       "spike_up": "向上衝刺",
-      "spike_down": "向下衝刺"
+      "spike_down": "向下衝刺",
+      "h2": "H2 多頭二次進場",
+      "l2": "L2 空頭二次進場",
+      "ii_breakout_up": "ii 向上突破",
+      "ii_breakout_down": "ii 向下突破",
+      "tr_breakout_up": "區間向上突破",
+      "tr_breakout_down": "區間向下突破",
+      "ob_reversal_up": "外包多頭反轉",
+      "ob_reversal_down": "外包空頭反轉",
+      "tlb_up": "上破空頭趨勢線",
+      "tlb_down": "下破多頭趨勢線"
+    },
+    "signalGroup": {
+      "entry": "二次進場",
+      "breakout": "突破",
+      "reversal": "反轉跟隨",
+      "trendline": "趨勢線"
+    },
+    "signalTip": {
+      "h2": "多頭趨勢回調後的第二次進場嘗試：上破前一根高點時確認",
+      "l2": "空頭趨勢反彈後的第二次進場嘗試：下破前一根低點時確認",
+      "ii_breakout_up": "連續兩根內包線之後，收盤價向上突破形態高點",
+      "ii_breakout_down": "連續兩根內包線之後，收盤價向下突破形態低點",
+      "tr_breakout_up": "一段交易區間（至少 10 根）之後，趨勢棒收盤價向上突破區間高點",
+      "tr_breakout_down": "一段交易區間（至少 10 根）之後，趨勢棒收盤價向下突破區間低點",
+      "ob_reversal_up": "外包線之後一根收盤價升破外包線高點",
+      "ob_reversal_down": "外包線之後一根收盤價跌破外包線低點",
+      "tlb_up": "空頭趨勢線被收盤價向上穿越。只是警戒：約半數情況下趨勢會恢復",
+      "tlb_down": "多頭趨勢線被收盤價向下穿越。只是警戒：約半數情況下趨勢會恢復"
     },
     "period": {
       "waiting_close": "等待收盤資料",

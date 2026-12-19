@@ -34,7 +34,7 @@ const now = Date.now()
 const firstOpen = Math.floor(now / 60000) * 60000 - 60000
 const conditions = {
   name: '确认双顶', symbol: 'BTCUSDT', marketType: 'usdm_perp',
-  intervals: ['1m'], alwaysIn: ['bull'], structure: [], signals: ['double_top'], swingK: 1,
+  intervals: ['1m'], alwaysIn: ['bull'], structure: [], signals: ['double_top', 'h2'], swingK: 1,
 }
 const makeEvent = (id) => ({
   id, ruleId: 'test-rule', rule: conditions, interval: '1m', openTime: firstOpen, knownAt: firstOpen + 59999,
@@ -42,9 +42,10 @@ const makeEvent = (id) => ({
   matchedSignals: ['DOUBLE_TOP'], swingK: 1, engineVersion: 'test-engine', delivery: 'sent',
 })
 const summary = '币安 USDT 永续 · 1 分钟 · 微观尺度 · 双顶'
+const advancedSummary = '币安 USDT 永续 · 1 分钟 · 微观尺度 · H2 多头二次进场 · 上破空头趋势线'
 const initial = { ...makeEvent('old-hit'), triggeredAt: now - 600_000 }
 const live = { ...makeEvent('live-hit'), triggeredAt: now - 500_000 }
-const missed = { ...makeEvent('missed-hit'), triggeredAt: now - 400_000 }
+const missed = { ...makeEvent('missed-hit'), triggeredAt: now - 400_000, matchedSignals: ['H2', 'TLB_BULL'] }
 let browser
 
 try {
@@ -140,6 +141,23 @@ try {
   await page.getByRole('checkbox', { name: '1 分钟', exact: true }).check()
   await page.getByRole('group', { name: 'Always In', exact: true }).getByRole('checkbox', { name: '多头' }).check()
   await page.getByRole('checkbox', { name: '双顶' }).check()
+  const signalGroup = page.getByRole('group', { name: '研究信号', exact: true })
+  const advanced = page.locator('#structure-alert-advanced')
+  const more = signalGroup.getByRole('button', { name: /更多信号/ })
+  assert.equal(await signalGroup.getByRole('checkbox').count(), 6, 'only the common signals are visible by default')
+  assert.equal(await advanced.isVisible(), false, 'advanced signals stay collapsed by default')
+  assert.equal(await more.getAttribute('aria-expanded'), 'false')
+  await more.click()
+  assert.equal(await advanced.isVisible(), true)
+  assert.equal(await more.getAttribute('aria-expanded'), 'true')
+  assert.deepEqual(await advanced.locator('span').allInnerTexts(), ['二次进场', '突破', '反转跟随', '趋势线'])
+  assert.equal(await advanced.getByRole('checkbox').count(), 10)
+  await advanced.getByRole('checkbox', { name: 'H2 多头二次进场' }).check()
+  await page.getByText('已选 1', { exact: true }).waitFor()
+  await more.click()
+  assert.equal(await advanced.isVisible(), false, 'the block can be collapsed again')
+  await page.getByText('已选 1', { exact: true }).waitFor()
+  await more.click()
   const scale = page.getByRole('group', { name: '摆动尺度', exact: true })
   assert.equal(await scale.getByRole('button', { name: '标准·3' }).getAttribute('aria-pressed'), 'true', 'standard is the default scale')
   await scale.getByRole('button', { name: '微观·1' }).click()
@@ -147,13 +165,15 @@ try {
   assert.equal(await scale.getByRole('button', { name: '标准·3' }).getAttribute('aria-pressed'), 'false')
   await page.getByRole('button', { name: '保存规则' }).click()
   await page.getByText('规则已保存。').waitFor()
-  await page.getByText('微观尺度 · Always In 多头 · 双顶', { exact: true }).waitFor()
+  await page.getByText('微观尺度 · Always In 多头 · 双顶 / H2 多头二次进场', { exact: true }).waitFor()
   await page.getByRole('button', { name: '暂停', exact: true }).click()
   await page.getByText('1 分钟 · 已暂停').waitFor()
   await page.getByRole('button', { name: '启用', exact: true }).click()
   await page.getByText('1 分钟 · 待收盘数据').waitFor()
   await page.getByRole('button', { name: '编辑', exact: true }).click()
   assert.equal(await scale.getByRole('button', { name: '微观·1' }).getAttribute('aria-pressed'), 'true', 'editing restores the saved scale')
+  assert.equal(await advanced.isVisible(), true, 'editing a rule with advanced signals expands the block')
+  assert.equal(await advanced.getByRole('checkbox', { name: 'H2 多头二次进场' }).isChecked(), true, 'advanced selection is restored')
   await page.getByLabel('规则名称（选填）').fill('修改后的规则')
   await page.getByRole('button', { name: '保存规则' }).click()
   await page.getByText('修改后的规则', { exact: true }).waitFor()
@@ -187,6 +207,8 @@ try {
   await socket.close()
   await page.locator('.toast').filter({ hasText: 'BTCUSDT · 结构预警' }).waitFor()
   assert.deepEqual(await page.evaluate(() => window.testNotifications.map((n) => n.tag)), ['live-hit', 'missed-hit'])
+  assert.equal(await page.evaluate(() => window.testNotifications[1].body), advancedSummary, 'advanced signals are named in notifications')
+  await page.getByText(advancedSummary, { exact: true }).first().waitFor()
 
   await page.setViewportSize({ width: 1440, height: 950 })
   await page.goto(baseUrl + '/research?ui=dev&lang=zh-CN')

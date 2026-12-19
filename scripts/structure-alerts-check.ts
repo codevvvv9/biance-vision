@@ -4,7 +4,10 @@ import { analyzeBrooks } from '../shared/src/index.js'
 import type { BrooksCandle, SignalKind } from '../shared/src/index.js'
 import { INTERVAL_MS, venueForMarketType } from '../shared/src/market.js'
 import type { CandleRow } from '../shared/src/market.js'
-import { STRUCTURE_ALERT_INTERVALS, STRUCTURE_ALERT_MIN_BARS, StructureAlertInputSchema, structureAlertSwingK, toStructureAlertInput } from '../shared/src/contract/structure-alerts.js'
+import {
+  STRUCTURE_ALERT_ADVANCED_SIGNALS, STRUCTURE_ALERT_INTERVALS, STRUCTURE_ALERT_MIN_BARS, STRUCTURE_ALERT_SIGNALS,
+  STRUCTURE_SIGNAL_KINDS, StructureAlertInputSchema, structureAlertSwingK, toStructureAlertInput,
+} from '../shared/src/contract/structure-alerts.js'
 import type { StructureAlertInput, StructureAlertInterval, StructureAlertSignal, StructureAlertSwingK } from '../shared/src/contract/structure-alerts.js'
 import { evaluateAlertFrame, latestClosedOpen, matchAlertFrame } from '../server/src/structureAlerts/evaluate.js'
 import type { AlertFrame } from '../server/src/structureAlerts/evaluate.js'
@@ -302,6 +305,9 @@ test('Webhook text names the swing scale and treats pre-scale evidence as standa
     assert.equal(await sendWebhook(setting, event), 'sent')
     assert.equal(await sendWebhook(setting, { ...event, evidence: { ...event.evidence, swingK: 1 } }), 'sent')
     assert.equal(await sendWebhook(setting, { ...event, evidence: { ...event.evidence, swingK: 5 } }), 'sent')
+    assert.equal(await sendWebhook(setting, {
+      ...event, evidence: { ...event.evidence, swingK: 1, matchedSignals: ['H2', 'TLB_BULL'] },
+    }), 'sent')
   } finally {
     globalThis.fetch = originalFetch
     if (originalKey === undefined) delete process.env.BV_STRUCTURE_ALERT_KEY
@@ -310,6 +316,82 @@ test('Webhook text names the swing scale and treats pre-scale evidence as standa
   assert.match(bodies[0], /摆动尺度 标准（k=3）/, 'evidence saved before the scale existed reads as standard')
   assert.match(bodies[1], /摆动尺度 微观（k=1）/)
   assert.match(bodies[2], /摆动尺度 主要（k=5）/)
+  assert.match(bodies[3], /H2 多头二次进场、上破空头趋势线/, 'advanced signals keep their option names in push text')
+})
+
+test('every signal option maps to engine kinds and all sixteen can be selected on one rule', () => {
+  assert.equal(new Set(STRUCTURE_ALERT_SIGNALS).size, 16)
+  assert.equal(new Set(STRUCTURE_ALERT_SIGNALS).size, STRUCTURE_ALERT_SIGNALS.length, 'options are unique')
+  for (const signal of STRUCTURE_ALERT_SIGNALS) assert.ok(STRUCTURE_SIGNAL_KINDS[signal].length > 0, `${signal} maps to engine kinds`)
+  const all = { ...RULE, alwaysIn: [], structure: [], signals: [...STRUCTURE_ALERT_SIGNALS] }
+  assert.equal(StructureAlertInputSchema.safeParse(all).success, true)
+  assert.equal(StructureAlertInputSchema.safeParse({ ...all, signals: [...STRUCTURE_ALERT_SIGNALS, 'h2'] }).success, false, 'no more entries than options')
+  assert.equal(StructureAlertInputSchema.safeParse({ ...RULE, signals: ['h1'] }).success, false, 'only second entries are offered, not H1/H3/H4')
+})
+
+/** 带趋势段的确定性随机序列（LCG）：让真实引擎自己产出进阶信号，不手搓 K 线 */
+function trendingWalk(seed: number, count = 160): BrooksCandle[] {
+  let state = seed >>> 0 || 1
+  const rnd = (): number => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+  let price = 100
+  let drift = 0
+  let left = 0
+  return Array.from({ length: count }, (_, index) => {
+    if (left === 0) {
+      drift = (rnd() - 0.5) * 1.2
+      left = 10 + Math.floor(rnd() * 22)
+    }
+    left--
+    const open = price
+    const close = price + drift + (rnd() - 0.5) * 1.1
+    const bar: BrooksCandle = {
+      time: index * 60_000, closeTime: index * 60_000 + 59_999, open, close,
+      high: Math.max(open, close) + rnd() * 0.35, low: Math.min(open, close) - rnd() * 0.35, volume: 100, closed: true,
+    }
+    price = close
+    return bar
+  })
+}
+
+/** 每个进阶选项对应一个种子：该序列里引擎至少产出一次此信号（种子含义由 trendingWalk 固定） */
+const ADVANCED_FIXTURES: readonly [StructureAlertSignal, number][] = [
+  ['h2', 4], ['l2', 1],
+  ['ii_breakout_up', 3], ['ii_breakout_down', 4],
+  ['tr_breakout_up', 22], ['tr_breakout_down', 10],
+  ['ob_reversal_up', 1], ['ob_reversal_down', 1],
+  ['tlb_up', 2], ['tlb_down', 2],
+]
+
+test('every advanced signal option fires only at the close where the engine confirms it', () => {
+  assert.deepEqual(ADVANCED_FIXTURES.map(([signal]) => signal), [...STRUCTURE_ALERT_ADVANCED_SIGNALS])
+  const firstUsable = STRUCTURE_ALERT_MIN_BARS + 10
+  for (const [signal, seed] of ADVANCED_FIXTURES) {
+    const [kind] = STRUCTURE_SIGNAL_KINDS[signal]
+    const bars = trendingWalk(seed)
+    const analysis = analyzeBrooks(bars, { swingK: 3 })
+    assert.ok(analysis, `${signal}: analysis exists`)
+    if (!analysis) continue
+    const produced = analysis.signals.find((item) => item.kind === kind && item.knownAtIndex >= firstUsable)
+    assert.ok(produced, `${signal}: engine produces ${kind}; got ${analysis.signals.map((item) => item.kind).join(', ')}`)
+    if (!produced) continue
+    const rule: StructureAlertInput = { ...RULE, alwaysIn: [], structure: [], signals: [signal] }
+    const rows = asRows(bars)
+    const frameAt = (index: number) => {
+      const bar = bars[index]
+      const result = evaluateAlertFrame(rows, '1m', bar.time, bar.closeTime!)
+      assert.equal(result.status, 'monitoring', `${signal}: frame ${index} is evaluable`)
+      return result.status === 'monitoring' ? result.frame : null
+    }
+    const confirmed = frameAt(produced.knownAtIndex)
+    assert.ok(confirmed?.signals.includes(kind), `${signal}: ${kind} is present on its confirmation frame`)
+    assert.equal(matchAlertFrame(rule, confirmed!, null).fire, true)
+    const earlier = frameAt(produced.knownAtIndex - 1)
+    assert.equal(earlier?.signals.includes(kind) ?? false, false, `${signal}: no early confirmation`)
+    assert.equal(matchAlertFrame(rule, earlier!, null).fire, false)
+  }
 })
 
 test('Webhook provider payloads, success codes, retries and permanent failures follow their contracts', async () => {
