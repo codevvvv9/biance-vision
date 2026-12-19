@@ -5,8 +5,11 @@
  * - RO 表（users 等）SELECT 通过、INSERT 被拒；
  * - 纯管理表（eval_* / agent_versions / knowledge_manifest_entries）INSERT 被拒
  *   （§3.5「user-api 数据库账号无管理表写权限」）。
+ * - 诊断收件箱只授 INSERT，并以 biance_user 起独立进程跑真实 diagnosticSink 落盘
+ *   （2026-12-19 修复：此前漏授权且旧自测没覆盖这条路径，user-api 的诊断一直被丢弃）。
  * 运行：pnpm db:grants-check（独立测试库，结束 DROP；不读写开发/生产数据）
  */
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -159,6 +162,45 @@ async function main(): Promise<void> {
       const dclq2 = postgres(dclUrl.toString(), { max: 1, onnotice: () => {} })
       await dclq2.unsafe(`DROP TABLE IF EXISTS pgboss.g11_new`)
       await dclq2.end({ timeout: 1 })
+    }
+
+    // G12 诊断收件箱（2026-12-19 修复）：user-api 的 diagnosticSink 直接 INSERT observability_inbox。
+    // 此前既不在白名单、迁移 0031 也只授了聚合函数 → 4xx/5xx 诊断写入 42501，重试后整批丢弃。
+    // 只授 INSERT：读取与 14 天清理都在 worker / admin-api（owner）。
+    {
+      const [inbox] = await u.unsafe(`SELECT has_table_privilege(current_user,'observability_inbox','INSERT') AS insert,
+        has_table_privilege(current_user,'observability_inbox','SELECT') AS select,
+        has_table_privilege(current_user,'observability_inbox','UPDATE') AS update,
+        has_table_privilege(current_user,'observability_inbox','DELETE') AS delete`)
+      check('G12 observability_inbox 仅可 INSERT（诊断收件箱；不可读、不可改、不可删）',
+        inbox.insert === true && inbox.select === false && inbox.update === false && inbox.delete === false, JSON.stringify(inbox))
+      // 真实写入路径：以 biance_user 起独立进程跑 diagnosticSink（服务端事件 + 浏览器事件 + 错误指纹聚合）
+      const probeUrl = new URL(testUrl.toString())
+      probeUrl.username = 'biance_user'
+      probeUrl.password = 'grants-check-pw'
+      const probe = spawnSync('pnpm', ['exec', 'tsx', 'scripts/qa/diagnostic-sink-probe.ts'], {
+        cwd: new URL('../', import.meta.url).pathname,
+        env: { ...process.env, DATABASE_URL: probeUrl.toString() },
+        encoding: 'utf8',
+        timeout: 60_000,
+      })
+      const line = (probe.stdout ?? '').split('\n').find((text) => text.startsWith('DIAGNOSTIC_SINK_PROBE ')) ?? ''
+      let stats: Record<string, unknown> = {}
+      try { stats = line === '' ? {} : JSON.parse(line.slice('DIAGNOSTIC_SINK_PROBE '.length)) } catch { /* 下方按失败处理 */ }
+      check('G13 诊断 sink 以 biance_user 实际落盘（服务端 + 浏览器 + 指纹聚合，无丢弃）',
+        probe.status === 0 && stats.ok === true && stats.dropped === 0 && stats.lastErrorAt === null && stats.queueItems === 0,
+        `exit=${probe.status} stats=${line || '(无输出)'} ${(probe.stderr ?? '').slice(-300)}`)
+      const owner = postgres(testUrl.toString(), { max: 1, onnotice: () => {} })
+      const rows = await owner.unsafe(`SELECT source, kind FROM observability_inbox WHERE kind LIKE 'grants_check_%' ORDER BY kind`)
+      const groups = await owner.unsafe(`SELECT count(*)::int AS n FROM observability_error_groups WHERE fingerprint = 'grants-check-fingerprint'`)
+      await owner.end({ timeout: 1 })
+      const expected = [
+        { source: 'browser', kind: 'grants_check_browser' },
+        { source: 'server', kind: 'grants_check_error' },
+        { source: 'server', kind: 'grants_check_server' },
+      ]
+      check('G14 收件箱来源标记正确（浏览器事件落为 browser，不再被写成 server）且指纹聚合经函数写入',
+        JSON.stringify(rows) === JSON.stringify(expected) && groups[0]?.n === 1, JSON.stringify({ rows, groups }))
     }
 
     // 密码轮换语义：ALTER ROLE 后旧密码失效

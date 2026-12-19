@@ -125,9 +125,10 @@ async function flush(): Promise<void> {
       const db = getDb()
       if (db !== null && isDbAvailable()) {
         for (const e of batch) {
+          // source 取事件自身的来源：服务端事件为 server、浏览器上报为 browser（去重主键与检索都按来源区分）
           await db.execute(sql`
             INSERT INTO observability_inbox (source, purpose, subject_hash, event_id, kind, request_id, origin_request_id, payload)
-            VALUES ('server', ${e.purpose}, ${e.subjectHash}, ${e.eventId}, ${e.kind},
+            VALUES (${e.source}, ${e.purpose}, ${e.subjectHash}, ${e.eventId}, ${e.kind},
               ${e.requestId ?? null}, ${e.originRequestId ?? null},
               ${JSON.stringify(sanitizeForLog(e.payload))}::jsonb)
             ON CONFLICT DO NOTHING`)
