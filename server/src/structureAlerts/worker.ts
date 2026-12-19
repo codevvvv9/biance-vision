@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm'
-import { INTERVAL_MS, STRUCTURE_ALERT_MIN_BARS, STRUCTURE_ALERT_WINDOW } from 'biance-vision-brooks'
-import type { StructureAlertInterval } from 'biance-vision-brooks'
+import { INTERVAL_MS, STRUCTURE_ALERT_MIN_BARS, STRUCTURE_ALERT_WINDOW, toStructureAlertInput } from 'biance-vision-brooks'
+import type { StructureAlertInterval, StructureAlertSwingK } from 'biance-vision-brooks'
 import { kv, log } from '../logger.js'
 import { requireDb } from '../market/common.js'
 import { readCandles } from '../market/read.js'
@@ -29,12 +29,15 @@ export async function evaluateSeries(series: AlertSeries, now: number, ingest: I
     candles = await read()
   }
 
-  const frames = new Map<number, ReturnType<typeof evaluateAlertFrame>>()
-  const frameAt = (openTime: number) => {
-    const cached = frames.get(openTime)
-    if (cached) return cached
-    const result = frameEvaluator(candles, series.interval, openTime, now)
-    frames.set(openTime, result)
+  // 同一根 K 线在不同摆动尺度下的结构事实不同：帧缓存按「开盘时间 + 尺度」分键，
+  // 同尺度的规则共用一次引擎计算
+  const frames = new Map<string, { openTime: number; result: ReturnType<typeof evaluateAlertFrame> }>()
+  const frameAt = (openTime: number, swingK: StructureAlertSwingK) => {
+    const key = `${openTime}:${swingK}`
+    const cached = frames.get(key)
+    if (cached) return cached.result
+    const result = frameEvaluator(candles, series.interval, openTime, now, swingK)
+    frames.set(key, { openTime, result })
     return result
   }
   const db = requireDb()
@@ -53,6 +56,9 @@ export async function evaluateSeries(series: AlertSeries, now: number, ingest: I
     for (const rule of active) {
       const period = byRule.get(rule.id)
       if (!period || (period.openTime !== null && period.openTime >= latest && period.status === 'monitoring')) continue
+      // 尺度上线前保存的规则没有 swingK，归一为标准后再评估与留证
+      const conditions = toStructureAlertInput(rule.conditions)
+      const swingK = conditions.swingK
       // Prime the direction immediately before the first live candle. After downtime,
       // old candles can restore state but never generate notices.
       const baseline = Math.max(
@@ -65,17 +71,17 @@ export async function evaluateSeries(series: AlertSeries, now: number, ingest: I
       let advanced = false
       if (period.openTime === null || period.openTime < baseline || (openTime === baseline && previous === null)) {
         openTime = baseline
-        const frame = frameAt(baseline)
+        const frame = frameAt(baseline, swingK)
         status = frame.status
-        previous = frame.status === 'monitoring' ? matchAlertFrame(rule.conditions, frame.frame, null).matched : null
+        previous = frame.status === 'monitoring' ? matchAlertFrame(conditions, frame.frame, null).matched : null
         advanced = openTime !== period.openTime || previous !== period.matched
       }
       for (let target = openTime + intervalMs; target <= latest; target += intervalMs) {
-        const result = frameAt(target)
+        const result = frameAt(target, swingK)
         status = result.status
         if (result.status !== 'monitoring') break
         const { frame } = result
-        const match = matchAlertFrame(rule.conditions, frame, previous)
+        const match = matchAlertFrame(conditions, frame, previous)
         previous = match.matched
         openTime = target
         advanced = true
@@ -85,9 +91,9 @@ export async function evaluateSeries(series: AlertSeries, now: number, ingest: I
           id, ruleId: rule.id, ownerId: rule.ownerId, interval: series.interval, openTime,
           triggeredAt: Date.now(),
           evidence: {
-            rule: rule.conditions, knownAt: frame.closeTime, close: frame.close,
+            rule: conditions, knownAt: frame.closeTime, close: frame.close,
             alwaysIn: frame.alwaysIn, structure: frame.structure,
-            matchedSignals: match.matchedSignals, engineVersion: frame.engineVersion,
+            matchedSignals: match.matchedSignals, swingK: frame.swingK, engineVersion: frame.engineVersion,
           },
         }).onConflictDoNothing().returning({ id: events.id })
         if (!inserted) continue
@@ -108,8 +114,8 @@ export async function evaluateSeries(series: AlertSeries, now: number, ingest: I
   if (repair) {
     const closed = new Set(candles.filter((row) => row.isClosed).map((row) => row.openTime))
     const missing = new Set<number>()
-    for (const [openTime, frame] of frames) {
-      if (frame.status !== 'waiting_gap' || openTime < latest - RECENT_BARS * intervalMs) continue
+    for (const { openTime, result } of frames.values()) {
+      if (result.status !== 'waiting_gap' || openTime < latest - RECENT_BARS * intervalMs) continue
       const from = Math.max(candles[0]?.openTime ?? openTime, openTime - (STRUCTURE_ALERT_MIN_BARS - 1) * intervalMs)
       for (let time = from; time <= openTime; time += intervalMs) {
         if (!closed.has(time)) missing.add(time)

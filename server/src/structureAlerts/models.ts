@@ -1,13 +1,20 @@
 import { bigint, boolean, integer, pgTable, primaryKey, text, jsonb } from 'drizzle-orm/pg-core'
 import type {
   StructureAlertDelivery, StructureAlertEvent, StructureAlertInput, StructureAlertInterval,
-  StructureAlertProvider, StructureAlertSettings, StructureAlertStatus,
+  StructureAlertProvider, StructureAlertSettings, StructureAlertStatus, StructureAlertSwingK,
+  StoredStructureAlertInput,
 } from 'biance-vision-brooks'
+
+/** 命中证据的落库形态：摆动尺度上线前的历史记录没有 swingK，读出时归一为标准 */
+export type StoredAlertEvidence = Omit<StructureAlertEvent, 'id' | 'ruleId' | 'interval' | 'openTime' | 'triggeredAt' | 'delivery' | 'rule' | 'swingK'> & {
+  rule: StoredStructureAlertInput
+  swingK?: StructureAlertSwingK
+}
 
 export const rules = pgTable('structure_alert_rules', {
   id: text('id').primaryKey(),
   ownerId: text('owner_id').notNull(),
-  conditions: jsonb('conditions').$type<StructureAlertInput>().notNull(),
+  conditions: jsonb('conditions').$type<StoredStructureAlertInput>().notNull(),
   enabled: boolean('enabled').default(true).notNull(),
   effectiveAt: bigint('effective_at', { mode: 'number' }).notNull(),
   updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
@@ -29,7 +36,7 @@ export const events = pgTable('structure_alert_events', {
   interval: text('interval').$type<StructureAlertInterval>().notNull(),
   openTime: bigint('open_time', { mode: 'number' }).notNull(),
   triggeredAt: bigint('triggered_at', { mode: 'number' }).notNull(),
-  evidence: jsonb('evidence').$type<Omit<StructureAlertEvent, 'id' | 'ruleId' | 'interval' | 'openTime' | 'triggeredAt' | 'delivery'>>().notNull(),
+  evidence: jsonb('evidence').$type<StoredAlertEvidence>().notNull(),
 })
 
 export const settings = pgTable('structure_alert_settings', {

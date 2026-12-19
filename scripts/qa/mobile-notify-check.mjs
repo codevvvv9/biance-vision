@@ -56,6 +56,41 @@ test('PakePlus notifications include the stable alert id and symbol deep link', 
   assert.deepEqual(shown, [[entry.id, `${entry.symbol} 预警触发`, entry.message, entry.symbol]])
 })
 
+test('structure alerts deep-link by path on apps that support it, while price alerts keep the symbol link', (t) => {
+  const byPath = []
+  const bySymbol = []
+  installGlobals(t, {
+    JsBridge: {
+      isApp: () => true,
+      areNotificationsEnabled: () => true,
+      showNotification: (...args) => { bySymbol.push(args) },
+      showNotificationForPath: (...args) => { byPath.push(args) },
+    },
+  }, undefined)
+  const href = '/alerts?tab=structure&event=8f14e45f-ceea-467f-a9f2-3c1e47b2b1aa'
+  notify.sysNotify({ id: '8f14e45f-ceea-467f-a9f2-3c1e47b2b1aa', symbol: 'BTCUSDT', message: '币安现货 · 15 分钟 · 微观尺度 · 双顶' },
+    { title: 'BTCUSDT · 结构预警', href })
+  assert.deepEqual(byPath, [['8f14e45f-ceea-467f-a9f2-3c1e47b2b1aa', 'BTCUSDT · 结构预警', '币安现货 · 15 分钟 · 微观尺度 · 双顶', href]])
+  assert.deepEqual(bySymbol, [], 'a path-aware app must not be sent to the price alerts page')
+  notify.sysNotify(entry)
+  assert.deepEqual(bySymbol, [[entry.id, `${entry.symbol} 预警触发`, entry.message, entry.symbol]])
+  assert.equal(byPath.length, 1)
+})
+
+test('apps without the path-aware bridge keep working through the symbol deep link', (t) => {
+  const shown = []
+  installGlobals(t, {
+    JsBridge: {
+      isApp: () => true,
+      areNotificationsEnabled: () => true,
+      showNotification: (...args) => { shown.push(args) },
+    },
+  }, undefined)
+  notify.sysNotify({ id: 'event-legacy', symbol: 'BTCUSDT', message: '双顶' },
+    { title: 'BTCUSDT · 结构预警', href: '/alerts?tab=structure&event=event-legacy' })
+  assert.deepEqual(shown, [['event-legacy', 'BTCUSDT · 结构预警', '双顶', 'BTCUSDT']])
+})
+
 test('ordinary browsers keep Web Notification as a fallback with alert id dedupe tag', (t) => {
   const shown = []
   class FakeNotification {

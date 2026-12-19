@@ -69,6 +69,33 @@
   gap: 8px 12px;
 }
 
+/* 摆动尺度：单选设置（不是命中条件），复用「价格行为」页同款分段按钮 .interval-group。
+   选择器须压过上面 `.structure-alert-choices > div` 的 flex/gap 与 `.interval-group` 的块级铺满 */
+.structure-alert-scale .interval-group {
+  display: inline-flex;
+  gap: 3px;
+}
+.structure-alert-scale .interval-group button {
+  font-size: 13px;
+  min-height: 34px;
+  padding: 6px 14px;
+  /* 只过渡会变的属性，不用 all */
+  transition: color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+.structure-alert-scale-hint {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 8px 0 2px;
+}
+@media (max-width: 479px) {
+  .structure-alert-scale .interval-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .structure-alert-scale .interval-group button { padding-inline: 8px; }
+}
+
 .structure-alert-choices label { display: flex; align-items: center; gap: 6px; min-height: 34px; }
 .structure-alert-list { list-style: none; padding: 0; margin: 0; }
 .structure-alert-list > li,

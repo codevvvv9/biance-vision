@@ -34,13 +34,14 @@ const now = Date.now()
 const firstOpen = Math.floor(now / 60000) * 60000 - 60000
 const conditions = {
   name: '确认双顶', symbol: 'BTCUSDT', marketType: 'usdm_perp',
-  intervals: ['1m'], alwaysIn: ['bull'], structure: [], signals: ['double_top'],
+  intervals: ['1m'], alwaysIn: ['bull'], structure: [], signals: ['double_top'], swingK: 1,
 }
 const makeEvent = (id) => ({
   id, ruleId: 'test-rule', rule: conditions, interval: '1m', openTime: firstOpen, knownAt: firstOpen + 59999,
   triggeredAt: now, close: '64000.10000000', alwaysIn: 'bull', structure: 'neutral',
-  matchedSignals: ['DOUBLE_TOP'], engineVersion: 'test-engine', delivery: 'sent',
+  matchedSignals: ['DOUBLE_TOP'], swingK: 1, engineVersion: 'test-engine', delivery: 'sent',
 })
+const summary = '币安 USDT 永续 · 1 分钟 · 微观尺度 · 双顶'
 const initial = { ...makeEvent('old-hit'), triggeredAt: now - 600_000 }
 const live = { ...makeEvent('live-hit'), triggeredAt: now - 500_000 }
 const missed = { ...makeEvent('missed-hit'), triggeredAt: now - 400_000 }
@@ -139,13 +140,20 @@ try {
   await page.getByRole('checkbox', { name: '1 分钟', exact: true }).check()
   await page.getByRole('group', { name: 'Always In', exact: true }).getByRole('checkbox', { name: '多头' }).check()
   await page.getByRole('checkbox', { name: '双顶' }).check()
+  const scale = page.getByRole('group', { name: '摆动尺度', exact: true })
+  assert.equal(await scale.getByRole('button', { name: '标准·3' }).getAttribute('aria-pressed'), 'true', 'standard is the default scale')
+  await scale.getByRole('button', { name: '微观·1' }).click()
+  assert.equal(await scale.getByRole('button', { name: '微观·1' }).getAttribute('aria-pressed'), 'true')
+  assert.equal(await scale.getByRole('button', { name: '标准·3' }).getAttribute('aria-pressed'), 'false')
   await page.getByRole('button', { name: '保存规则' }).click()
   await page.getByText('规则已保存。').waitFor()
+  await page.getByText('微观尺度 · Always In 多头 · 双顶', { exact: true }).waitFor()
   await page.getByRole('button', { name: '暂停', exact: true }).click()
   await page.getByText('1 分钟 · 已暂停').waitFor()
   await page.getByRole('button', { name: '启用', exact: true }).click()
   await page.getByText('1 分钟 · 待收盘数据').waitFor()
   await page.getByRole('button', { name: '编辑', exact: true }).click()
+  assert.equal(await scale.getByRole('button', { name: '微观·1' }).getAttribute('aria-pressed'), 'true', 'editing restores the saved scale')
   await page.getByLabel('规则名称（选填）').fill('修改后的规则')
   await page.getByRole('button', { name: '保存规则' }).click()
   await page.getByText('修改后的规则', { exact: true }).waitFor()
@@ -163,6 +171,8 @@ try {
   const toast = page.locator('.toast').filter({ hasText: 'BTCUSDT · 结构预警' })
   await toast.waitFor()
   assert.deepEqual(await page.evaluate(() => window.testNotifications.map((n) => n.tag)), ['live-hit'])
+  assert.equal(await page.evaluate(() => window.testNotifications[0].body), summary, 'notifications name the swing scale')
+  await page.getByText(summary, { exact: true }).first().waitFor()
   await toast.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)))
   await toast.getByRole('link', { name: '查看 K 线' }).click()
   await page.locator('.structure-alert-detail canvas').first().waitFor()
@@ -170,6 +180,7 @@ try {
   assert.equal(chartQuery.get('interval'), '1m')
   assert.equal(chartQuery.get('asOf'), String(live.knownAt))
   await page.getByText(live.close, { exact: true }).waitFor()
+  await page.locator('.structure-alert-evidence').getByText('微观 · k=1', { exact: true }).waitFor()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'mobile fits the viewport')
 
   history = [missed, live, initial]

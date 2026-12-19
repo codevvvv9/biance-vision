@@ -4,16 +4,16 @@ import { analyzeBrooks } from '../shared/src/index.js'
 import type { BrooksCandle, SignalKind } from '../shared/src/index.js'
 import { INTERVAL_MS, venueForMarketType } from '../shared/src/market.js'
 import type { CandleRow } from '../shared/src/market.js'
-import { STRUCTURE_ALERT_INTERVALS, STRUCTURE_ALERT_MIN_BARS, StructureAlertInputSchema } from '../shared/src/contract/structure-alerts.js'
-import type { StructureAlertInput, StructureAlertInterval, StructureAlertSignal } from '../shared/src/contract/structure-alerts.js'
+import { STRUCTURE_ALERT_INTERVALS, STRUCTURE_ALERT_MIN_BARS, StructureAlertInputSchema, structureAlertSwingK, toStructureAlertInput } from '../shared/src/contract/structure-alerts.js'
+import type { StructureAlertInput, StructureAlertInterval, StructureAlertSignal, StructureAlertSwingK } from '../shared/src/contract/structure-alerts.js'
 import { evaluateAlertFrame, latestClosedOpen, matchAlertFrame } from '../server/src/structureAlerts/evaluate.js'
 import type { AlertFrame } from '../server/src/structureAlerts/evaluate.js'
 import { encryptWebhook, providerFor, sendWebhook } from '../server/src/structureAlerts/webhook.js'
-import type { StoredAlertSettings } from '../server/src/structureAlerts/models.js'
+import type { StoredAlertEvent, StoredAlertSettings } from '../server/src/structureAlerts/models.js'
 
 const RULE: StructureAlertInput = {
   name: '', symbol: 'TESTUSDT', marketType: 'spot', intervals: ['1m'],
-  alwaysIn: ['bull'], structure: [], signals: ['double_top'],
+  alwaysIn: ['bull'], structure: [], signals: ['double_top'], swingK: 3,
 }
 const PIVOT = 29
 const CONFIRM = 32
@@ -201,7 +201,7 @@ test('all six supported intervals independently confirm the same fixture', () =>
 
 test('group selections are OR within a group and AND across non-empty groups', () => {
   const frame: AlertFrame = {
-    openTime: 0, closeTime: 59_999, close: '100', alwaysIn: 'bull', structure: 'bull',
+    openTime: 0, closeTime: 59_999, close: '100', swingK: 3, alwaysIn: 'bull', structure: 'bull',
     signals: ['DOUBLE_TOP'], engineVersion: 'fixture',
   }
   assert.equal(matchAlertFrame({ ...RULE, alwaysIn: ['bull', 'bear'], structure: ['bull', 'bear'], signals: ['wedge_top', 'double_top'] }, frame, null).fire, true)
@@ -236,6 +236,80 @@ test('rule validation requires a period and at least one non-period condition', 
   assert.equal(StructureAlertInputSchema.safeParse({ ...RULE, intervals: [...STRUCTURE_ALERT_INTERVALS] }).success, true)
   assert.equal(StructureAlertInputSchema.safeParse({ ...RULE, intervals: [] }).success, false)
   assert.equal(StructureAlertInputSchema.safeParse({ ...RULE, alwaysIn: [], structure: [], signals: [] }).success, false)
+})
+
+test('swing scale defaults to standard, accepts only the four chart scales and normalizes pre-scale records', () => {
+  const { swingK: omitted, ...legacy } = RULE
+  assert.equal(omitted, 3)
+  assert.deepEqual(StructureAlertInputSchema.parse(legacy), RULE, 'rules saved before the scale existed parse as standard')
+  for (const swingK of [1, 2, 3, 5]) assert.equal(StructureAlertInputSchema.parse({ ...RULE, swingK }).swingK, swingK)
+  for (const swingK of [0, 4, 6, 2.5, -1, '3', null]) {
+    assert.equal(StructureAlertInputSchema.safeParse({ ...RULE, swingK }).success, false, `swingK ${String(swingK)} must be rejected`)
+  }
+  assert.deepEqual(toStructureAlertInput(legacy), RULE)
+  assert.equal(toStructureAlertInput({ ...legacy, swingK: 1 }).swingK, 1)
+  for (const value of [undefined, null, 0, 4, '1']) assert.equal(structureAlertSwingK(value), 3, `${String(value)} falls back to standard`)
+})
+
+test('a finer swing scale confirms the same pattern earlier while scale-independent facts stay identical', () => {
+  const bars = fixture()
+  const frame = (index: number, swingK?: StructureAlertSwingK) => {
+    const bar = bars[index]
+    const result = evaluateAlertFrame(bars, '1m', bar.openTime, bar.closeTime, swingK)
+    assert.equal(result.status, 'monitoring')
+    if (result.status !== 'monitoring') throw new Error('expected a valid frame')
+    return result.frame
+  }
+  // 同一个双顶：第二顶在第 29 根，摆动点要等右侧 k 根收盘才确认（k=1 → 30，k=2 → 31，k=3 → 32，k=5 → 34）
+  const firstConfirmation: readonly [StructureAlertSwingK, number][] = [[1, 30], [2, 31], [3, 32], [5, 34]]
+  for (const [swingK, confirm] of firstConfirmation) {
+    const rule: StructureAlertInput = { ...RULE, swingK }
+    assert.equal(frame(confirm - 1, swingK).signals.includes('DOUBLE_TOP'), false, `k=${swingK}: no early confirmation`)
+    assert.equal(matchAlertFrame(rule, frame(confirm - 1, swingK), null).fire, false)
+    assert.ok(frame(confirm, swingK).signals.includes('DOUBLE_TOP'), `k=${swingK}: confirmed on the k-th bar after the second top`)
+    assert.equal(matchAlertFrame(rule, frame(confirm, swingK), null).fire, true)
+  }
+  for (const swingK of [1, 2, 3, 5] as const) {
+    assert.equal(frame(32, swingK).swingK, swingK, 'the frame echoes the scale it was evaluated at')
+    assert.equal(frame(32, swingK).alwaysIn, frame(32, 3).alwaysIn, 'Always In comes from market state, not swing points')
+    assert.equal(frame(32, swingK).close, frame(32, 3).close)
+  }
+  assert.deepEqual(frame(30, 1).signals.filter((kind) => kind.startsWith('SPIKE')), [], 'spikes are scale-independent')
+  // 不传尺度 = 标准
+  const target = bars[CONFIRM]
+  assert.deepEqual(evaluateAlertFrame(bars, '1m', target.openTime, target.closeTime), evaluateAlertFrame(bars, '1m', target.openTime, target.closeTime, 3))
+})
+
+test('Webhook text names the swing scale and treats pre-scale evidence as standard', async () => {
+  const originalFetch = globalThis.fetch
+  const originalKey = process.env.BV_STRUCTURE_ALERT_KEY
+  process.env.BV_STRUCTURE_ALERT_KEY = '39'.repeat(32)
+  const setting: StoredAlertSettings = {
+    ownerId: 'owner-fixture', version: 'v1', provider: 'ftqq',
+    encryptedUrl: encryptWebhook('https://sctapi.ftqq.com/SCTfixture.send', 'owner-fixture'), status: 'untested', testedAt: null,
+  }
+  const { swingK: _omitted, ...legacyRule } = RULE
+  const event: StoredAlertEvent = {
+    id: 'event-fixture', ownerId: 'owner-fixture', ruleId: 'rule-fixture', interval: '15m', openTime: 0, triggeredAt: 0,
+    evidence: { rule: legacyRule, knownAt: 0, close: '100', alwaysIn: 'bull', structure: 'bull', matchedSignals: ['DOUBLE_TOP'], engineVersion: 'fixture' },
+  }
+  const bodies: string[] = []
+  globalThis.fetch = async (_, init) => {
+    bodies.push(String(init?.body))
+    return Response.json({ code: 0 })
+  }
+  try {
+    assert.equal(await sendWebhook(setting, event), 'sent')
+    assert.equal(await sendWebhook(setting, { ...event, evidence: { ...event.evidence, swingK: 1 } }), 'sent')
+    assert.equal(await sendWebhook(setting, { ...event, evidence: { ...event.evidence, swingK: 5 } }), 'sent')
+  } finally {
+    globalThis.fetch = originalFetch
+    if (originalKey === undefined) delete process.env.BV_STRUCTURE_ALERT_KEY
+    else process.env.BV_STRUCTURE_ALERT_KEY = originalKey
+  }
+  assert.match(bodies[0], /摆动尺度 标准（k=3）/, 'evidence saved before the scale existed reads as standard')
+  assert.match(bodies[1], /摆动尺度 微观（k=1）/)
+  assert.match(bodies[2], /摆动尺度 主要（k=5）/)
 })
 
 test('Webhook provider payloads, success codes, retries and permanent failures follow their contracts', async () => {

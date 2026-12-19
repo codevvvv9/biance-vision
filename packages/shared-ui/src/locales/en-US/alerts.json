@@ -112,6 +112,8 @@
     "history": "Alert history",
     "notifications": "Notifications",
     "logic": "At each candle close, any selection within a group can match. All selected groups must match on the same candle.",
+    "scaleSummary": "{{scale}} scale",
+    "scaleHint": "A smaller k detects more swing points, so trend structure, wedges, double tops/bottoms and MTR appear earlier and more often, with more noise. Always In and spikes are not affected by the scale.",
     "marketLabel": "Market",
     "selectSymbol": "Select a trading pair",
     "name": "Rule name (optional)",

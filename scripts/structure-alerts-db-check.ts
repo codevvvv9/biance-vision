@@ -3,15 +3,16 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import Fastify from 'fastify'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { INTERVAL_MS, venueForMarketType } from '../shared/src/market.js'
 import type { CandleRow } from '../shared/src/market.js'
 import type { StructureAlertInput } from '../shared/src/contract/structure-alerts.js'
+import type { StoredStructureAlertInput } from '../shared/src/contract/structure-alerts.js'
 import { evaluateAlertFrame, latestClosedOpen } from '../server/src/structureAlerts/evaluate.js'
 
 const RULE: StructureAlertInput = {
   name: '', symbol: 'TESTUSDT', marketType: 'spot', intervals: ['1m'],
-  alwaysIn: ['bull'], structure: [], signals: ['double_top'],
+  alwaysIn: ['bull'], structure: [], signals: ['double_top'], swingK: 3,
 }
 const CONFIRM = 32
 
@@ -138,6 +139,50 @@ test('Postgres, rule ownership, two intervals, durable dedupe and Webhook recove
       })
     assert.equal(sharedEvaluations, 1, 'two rules share one engine frame for the same series and close')
     assert.equal((await send('DELETE', '/' + sharedId)).statusCode, 200)
+
+    // 摆动尺度是评估参数：同一收盘时间不同尺度各算一帧；省略尺度即标准；创建当刻任何尺度都不补报历史命中
+    const oneMinute = { symbol, marketType: 'usdm_perp', interval: '1m', priceType: 'trade' } as const
+    const micro = await send('POST', '', { ...conditions, intervals: ['1m'], swingK: 1 })
+    assert.equal(micro.statusCode, 201, micro.body)
+    assert.equal(micro.json().rule.swingK, 1)
+    const microId = micro.json().rule.id as string
+    const twin = await send('POST', '', { ...conditions, intervals: ['1m'] })
+    assert.equal(twin.json().rule.swingK, 3, 'an omitted scale is stored as standard')
+    const twinId = twin.json().rule.id as string
+    const frameKeys: string[] = []
+    await evaluateSeries(oneMinute, fakeNow, noIngest, undefined, (rows, interval, openTime, now, swingK = 3) => {
+      frameKeys.push(`${openTime}:${swingK}`)
+      return evaluateAlertFrame(rows, interval, openTime, now, swingK)
+    })
+    assert.equal(new Set(frameKeys).size, frameKeys.length, 'one engine frame per close and swing scale')
+    assert.deepEqual([...new Set(frameKeys.map((key) => key.split(':')[1]))].sort(), ['1', '3'])
+    assert.equal((await db.select().from(events).where(inArray(events.ruleId, [microId, twinId]))).length, 0,
+      'creation never reports a historical hit at any scale')
+
+    // 尺度上线前保存的规则（conditions 里没有 swingK）：读出为标准；启停与等价编辑都不重置基线，改尺度才重置
+    type ListedRule = { id: string; swingK: number; periods: { interval: string; status: string; evaluatedAt: number | null }[] }
+    const listedTwin = async () => ((await send('GET', '')).json().rules as ListedRule[]).find((rule) => rule.id === twinId)!
+    const storedTwin = async () => (await db.select().from(rules).where(eq(rules.id, twinId)))[0]
+    assert.notEqual((await listedTwin()).periods[0].evaluatedAt, null)
+    await db.update(rules).set({ conditions: sql<StoredStructureAlertInput>`conditions - 'swingK'` }).where(eq(rules.id, twinId))
+    const legacy = await storedTwin()
+    assert.equal(legacy.conditions.swingK, undefined)
+    assert.equal((await listedTwin()).swingK, 3, 'legacy rules are delivered as standard scale')
+    await send('PATCH', '/' + twinId, { enabled: false })
+    assert.equal((await storedTwin()).effectiveAt, legacy.effectiveAt)
+    assert.equal((await storedTwin()).conditions.swingK, undefined, 'toggling leaves stored conditions untouched')
+    await send('PATCH', '/' + twinId, { conditions: { ...conditions, intervals: ['1m'] } })
+    assert.equal((await storedTwin()).effectiveAt, legacy.effectiveAt, 'an equivalent scale keeps the evaluation baseline')
+    assert.notEqual((await listedTwin()).periods[0].evaluatedAt, null)
+    assert.equal((await storedTwin()).conditions.swingK, 3)
+    const rescaled = await send('PATCH', '/' + twinId, { conditions: { ...conditions, intervals: ['1m'], swingK: 5 } })
+    assert.equal(rescaled.json().rule.swingK, 5)
+    assert.deepEqual(rescaled.json().rule.periods, [{ interval: '1m', status: 'waiting_close', evaluatedAt: null }])
+    for (const scale of [0, 4, 7, '3']) {
+      assert.equal((await send('PATCH', '/' + twinId, { conditions: { ...conditions, intervals: ['1m'], swingK: scale } })).statusCode, 400)
+    }
+    await send('DELETE', '/' + microId)
+    await send('DELETE', '/' + twinId)
     const changed = await send('PATCH', '/' + id, { conditions: { ...conditions, signals: ['double_top'] } })
     assert.equal(changed.json().rule.periods.every((period: { status: string }) => period.status === 'waiting_close'), true)
     await sweepStructureAlerts(noIngest)
@@ -175,6 +220,7 @@ test('Postgres, rule ownership, two intervals, durable dedupe and Webhook recove
     assert.equal(triggered.length, 2)
     assert.deepEqual(new Set(triggered.map((event: { interval: string }) => event.interval)), new Set(['1m', '5m']))
     assert.ok(triggered.every((event: { matchedSignals: string[] }) => event.matchedSignals.join() === 'DOUBLE_TOP'))
+    assert.ok(triggered.every((event: { swingK: number }) => event.swingK === 3), 'hit evidence records the swing scale it was evaluated at')
     assert.deepEqual(await history(1), [])
     assert.equal((await send('GET', '/history/' + triggered[0].id, undefined, 1)).statusCode, 404)
     const firstPage = (await send('GET', '/history?limit=1')).json()
@@ -210,6 +256,7 @@ test('Postgres, rule ownership, two intervals, durable dedupe and Webhook recove
       sent++
       assert.equal(init?.redirect, 'error')
       assert.match(String(init?.body), /tab=structure&event=/)
+      assert.match(decodeURIComponent(String(init?.body)), /摆动尺度 标准（k=3）/)
       return Response.json({ code: 0 })
     }
     await Promise.all([processAlertDeliveries(fakeNow + 60_001), processAlertDeliveries(fakeNow + 60_001)])

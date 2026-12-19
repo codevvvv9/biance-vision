@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, lt, or, sql } from 'drizzle-orm'
+import { structureAlertSwingK, toStructureAlertInput } from 'biance-vision-brooks'
 import type { StructureAlertEvent } from 'biance-vision-brooks'
 import { requireDb } from '../market/common.js'
 import { users } from '../models.js'
@@ -14,7 +15,12 @@ export async function findAlertOwner(username: string): Promise<string | undefin
 
 function toEvent(row: { event: StoredAlertEvent; delivery: typeof deliveries.$inferSelect.status | null }): StructureAlertEvent {
   const { id, ruleId, interval, openTime, triggeredAt, evidence } = row.event
-  return { id, ruleId, interval, openTime, triggeredAt, ...evidence, delivery: row.delivery ?? 'unconfigured' }
+  // 摆动尺度上线前的证据没有 swingK：读出为标准尺度，对外交付完整的 StructureAlertEvent
+  return {
+    id, ruleId, interval, openTime, triggeredAt, ...evidence,
+    rule: toStructureAlertInput(evidence.rule), swingK: structureAlertSwingK(evidence.swingK),
+    delivery: row.delivery ?? 'unconfigured',
+  }
 }
 
 export async function getAlertEvent(id: string, ownerId?: string) {

@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
 import { and, asc, eq, lte } from 'drizzle-orm'
-import { structureAlertEventPath } from 'biance-vision-brooks'
-import type { StructureAlertProvider } from 'biance-vision-brooks'
+import { DEFAULT_STRUCTURE_ALERT_SWING_K, structureAlertEventPath, structureAlertSwingK } from 'biance-vision-brooks'
+import type { StructureAlertProvider, StructureAlertSwingK } from 'biance-vision-brooks'
 import { requireDb } from '../market/common.js'
 import { log } from '../logger.js'
 import { deliveries, events, settings } from './models.js'
@@ -83,10 +83,12 @@ export async function sendWebhook(setting: StoredAlertSettings, event?: StoredAl
   const parsedOrigin = URL.canParse(configuredOrigin) ? new URL(configuredOrigin) : null
   const origin = parsedOrigin && ['https:', 'http:'].includes(parsedOrigin.protocol) ? parsedOrigin.origin : 'https://duckstrat.com'
   const eventLink = new URL(event ? structureAlertEventPath(event.id) : '/alerts?tab=structure', origin).href
+  const swingK = event ? structureAlertSwingK(event.evidence.swingK) : DEFAULT_STRUCTURE_ALERT_SWING_K
   const text = event
     ? [
         title,
         event.evidence.rule.marketType === 'spot' ? '币安现货' : '币安 USDT 永续',
+        `摆动尺度 ${SWING_K_TEXT[swingK]}（k=${swingK}）`,
         `收盘 ${new Date(event.evidence.knownAt).toISOString()} · ${event.evidence.close}`,
         event.evidence.matchedSignals.map((kind) => ({
           DOUBLE_TOP: '双顶', DOUBLE_BOTTOM: '双底', WEDGE_TOP: '楔顶', WEDGE_BOTTOM: '楔底',
@@ -125,6 +127,9 @@ export async function sendWebhook(setting: StoredAlertSettings, event?: StoredAl
 function directionText(direction: string): string {
   return direction === 'bull' ? '多头' : direction === 'bear' ? '空头' : '未形成'
 }
+
+/** 推送文案与界面词典（brooks:scales.<k>.t）保持同一组名称 */
+const SWING_K_TEXT: Record<StructureAlertSwingK, string> = { 1: '微观', 2: '精细', 3: '标准', 5: '主要' }
 
 const MAX_ATTEMPTS = 3
 const LEASE_MS = 90_000

@@ -36,6 +36,8 @@ interface PakePlusNotificationBridge {
   notificationPermissionState?: () => NotificationPermissionState
   requestNotificationPermission?: (requestId: string) => void
   showNotification?: (id: string, title: string, body: string, symbol: string) => void
+  /** DuckStrat Android v0.1.3 起按站内路径深链（结构预警可直达命中详情）；旧版 App 没有此方法 */
+  showNotificationForPath?: (id: string, title: string, body: string, path: string) => void
   openNotificationSettings?: () => void
 }
 
@@ -157,9 +159,14 @@ export function sysNotify(
   const title = options.title ?? `${entry.symbol} 预警触发`
   const bridge = nativeBridge()
   if (bridge) {
-    if (notificationState() !== 'granted' || typeof bridge.showNotification !== 'function') return
+    if (notificationState() !== 'granted') return
     try {
-      bridge.showNotification(entry.id, title, entry.message, entry.symbol)
+      if (options.href && typeof bridge.showNotificationForPath === 'function') {
+        bridge.showNotificationForPath(entry.id, title, entry.message, options.href)
+      } else if (typeof bridge.showNotification === 'function') {
+        // 旧版 App 只认交易对深链（落在价格预警页）；价格预警本身不带 href，也走这里
+        bridge.showNotification(entry.id, title, entry.message, entry.symbol)
+      }
     } catch {
       /* 原生通知失败不阻塞行情 */
     }
