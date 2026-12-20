@@ -19,14 +19,15 @@
 - 基准 tree/commit：`5d1e3011b0ab428ffc0490acff1b460fa3b5018e`
 - 用户 fork：`codevvvv9/PakePlus-Android`
 - 独立构建分支：`duckstrat-alerts`（不覆盖 fork 的 `main`）
-- 当前已发布：`DuckStrat v0.1.3`，分支提交 `ca4b74d`；v0.1.2 对应 `75487a5`
+- 当前已发布：`DuckStrat v0.1.4`，分支提交 `fa46416`；v0.1.3 对应 `ca4b74d`，v0.1.2 对应 `75487a5`
+- v0.1.4 与 v0.1.3 的原生代码逐字相同，只把版本号与 `versionCode` 递增一位，用于对齐网页 v0.29.0（摆动尺度与进阶信号由网站提供，App 无需新原生能力）
 
 ## 补丁
 
 | 文件 | 内容 | 引入版本 |
 | --- | --- | --- |
 | `patches/0001-native-alert-notifications.patch` | 原生通知桥接、权限请求与持久化、channel、工作流改为 release 构建 + 版本化 tag、图标、打包配置 | v0.1.0 – v0.1.2 |
-| `patches/0002-structure-alert-notification-link.patch` | 结构预警按站内路径深链（白名单校验 + 点击校验）、渠道更名、`versionCode` 随版本号递增、版本 0.1.3 | v0.1.3 |
+| `patches/0002-structure-alert-notification-link.patch` | 结构预警按站内路径深链（白名单校验 + 点击校验）、渠道更名、`versionCode` 随版本号递增、版本 0.1.3 → 0.1.4 | v0.1.3 – v0.1.4 |
 
 补丁按顺序叠加：0001 以基准提交为底，0002 以 0001 之后的状态为底。两个补丁重放后的文件树与构建分支 HEAD 逐字一致。
 
@@ -82,7 +83,7 @@ git diff --binary <上一版提交>..HEAD > .../patches/000N-<主题>.patch
 - `screenOn=false`，不阻止手机休眠
 - 默认关闭左右滑手势，避免与 K 线拖动冲突；保留系统返回键
 - 应用 ID 为 `com.duckstrat.alerts`，图标由项目原创 SVG 生成
-- `version` 每次发版递增。v0.1.3 起 `ppworker.cjs` 由版本号换算 `versionCode`（`主*1000000 + 次*1000 + 修订`，0.1.3 → 1003），Android 才会把新包当作升级安装；v0.1.0 – v0.1.2 的 `versionCode` 均为模板默认的 1。
+- `version` 每次发版递增。v0.1.3 起 `ppworker.cjs` 由版本号换算 `versionCode`（`主*1000000 + 次*1000 + 修订`，0.1.3 → 1003，0.1.4 → 1004），Android 才会把新包当作升级安装；v0.1.0 – v0.1.2 的 `versionCode` 均为模板默认的 1。
 
 ## 签名与安全
 
@@ -98,7 +99,7 @@ git diff --binary <上一版提交>..HEAD > .../patches/000N-<主题>.patch
 1. 安装 release APK，验证登录、REST、WS、SSE、SPA 深链和横竖屏。
 2. 点击铃铛允许权限；触发受控预警，确认前台通知和后台存活通知。
 3. 触发受控结构预警，点击通知应直接进入该条命中详情；价格预警通知仍进入价格预警页。
-4. 从 v0.1.2 覆盖安装 v0.1.3，确认无需卸载即可升级且登录态保留。
+4. 从上一版覆盖安装当前版本（当前为 v0.1.3 → v0.1.4），确认无需卸载即可升级且登录态保留。
 5. 拒绝权限后再点击铃铛，确认可进入系统通知设置；返回后状态正确刷新。
 6. 分别冷启动/热启动点击通知，确认进入对应 `/alerts?symbol=...` 或命中详情，不重复补发历史通知。
 7. 断网再恢复，确认同一预警只通知一次。

@@ -130,8 +130,38 @@ APK 顶层加载线上站点、不打包前端，所以摆动尺度本身随网�
 - 公网验收：`/api/health` 与 `/api/health/ready` 返回 200；登录入口带 Origin 的写冒烟返回 401（非 403）；官网、`/alerts`、`/login` 返回 200；线上脚本块 `AlertsPage` 含摆动尺度控件，入口脚本含原生路径深链方法。
 - 真实接口冒烟（临时普通账号，已删除）：登录 200；创建 `swingK: 1` 的规则返回 201；`swingK: 4` 返回 400 `structure_alert_invalid`；省略尺度保存为 3；改为 5 后周期状态重置；规则列表与命中历史接口正常；退出 200。临时账号及其规则已清理。
 - 过程更正：第一次冒烟误在 user-api 容器内创建临时账号。该容器用最小权限账号连库，账号被回退写进了 `users.json` 备份镜像（不参与登录判权），线上用户不受影响；已随即用应用自身的写入路径按数据库重建为与线上一致的镜像。创建临时账号应使用具备属主数据库权限的 worker 或 migrate 容器。
-- 既有问题，与本次发版无关：user-api 进程对 `observability_inbox` 没有 `INSERT` 权限，HTTP 4xx/5xx 的诊断写入在重试后丢弃并告警「诊断写入失败」，收件箱自 12-09 起没有来自 user-api 的记录。待单独补授权并加入分权门禁。
+- 既有问题，与本次发版无关：user-api 进程对 `observability_inbox` 没有 `INSERT` 权限，HTTP 4xx/5xx 的诊断写入在重试后丢弃并告警「诊断写入失败」，收件箱自 12-09 起没有来自 user-api 的记录。已于次日 PR #94 修复并加入分权门禁，生产证据见「v0.29.0 生产部署」。
 - 以上是生产部署与接口链路证据，不是 Android 真机、真实外部 Webhook 或生产自然行情命中的证据，规格状态继续保持 `implemented`。
+
+## 结构预警进阶信号（方案 B，2026-12-19）
+
+状态：`implemented`，不是 `verified`。
+
+- 需求：客户在 v0.28.0 用上摆动尺度后继续要求「更精细的预警控制」。比较两版 UI 设计稿后定为方案 B——表单「信号」区保留楔形顶/底、双顶/底、主要趋势反转、急刺六个常用信号，其余十个进阶信号收进「更多信号」折叠区，默认折叠，不增加首次使用的复杂度。
+- 交互：已选进阶信号的规则自动展开折叠区，按钮上显示「已选 n」；编辑已有规则时同样自动展开。进阶信号按进场（H2、L2）、突破（II 上/下、交易区间上/下）、反转（订单块上/下）、趋势线（上破空头趋势线、下破多头趋势线）四组排列，每项附一句说明。
+- 契约（`shared/src/contract/structure-alerts.ts`）：可提醒信号共 16 个（常用 6 + 进阶 10），每个映射到引擎的确认信号；未开放的 H1/H3/H4、L1/L3/L4 仍被校验拒绝。保存时按契约顺序（常用在前、进阶在后）去重，同一规则不因勾选顺序不同而重置基线。Webhook 文案覆盖全部 18 个可提醒的引擎信号类型；简中、繁中、英文词条齐备。
+- 证据（PR #93，`c6649f4`）：
+  - `pnpm structure:check`：21 项通过，纯回放覆盖进阶信号只在确认 K 线触发、同根多信号，以及 Webhook 三平台文案（含 `H2 多头二次进场、上破空头趋势线`）。
+  - `pnpm structure:db-check`：通过，含尺度断言与进阶信号的契约顺序去重（`['double_top','h2']`）。
+  - `pnpm structure:ui-check`：通过，覆盖默认折叠、展开/收起、「已选 1」、四个分组与十个复选框、编辑时自动展开，以及常用/进阶两条通知正文。
+  - `pnpm mobile:check`（16 项 + 两个浏览器脚本）、`pnpm check:i18n`、全仓 `tsc`：通过。
+- 同批根修的两个既有问题：
+  - PR #94（`287316a`）：`observability_inbox` 的 `INSERT` 纳入角色同步白名单，user-api 的 4xx/5xx 诊断不再因 42501 被整批丢弃；`diagnosticSink` 落库改用事件自身的来源（浏览器上报此前被写成 server）。`db:grants-check` 增至 32 项（G12–G14 以 `biance_user` 独立进程走真实落盘路径），变异验证确认去掉修复后三项均失败。
+  - PR #95（`e6487b0`）：新增 `deploy/vps/release.sh`，compose 文件由脚本显式 `-f` 指定，不读 `.env` 的 `COMPOSE_FILE`；预检、备份、迁移退出码、健康与 Origin 冒烟串成一条，起栈前任一步失败都不动线上。README §6 改为按脚本发版。
+- 门禁中发现并根修的第三个既有问题：PR #96（`c5a4223`）。`web test:admin` 在高负载机器上偶发失败——上传弹窗的开场动画在截图之后才开播，用例量到缩放途中的控件。抽出 `expectDialogOpenAnimation`（除位移归零、无未完成动画外，还要求 rc-motion 的生命周期类已移除），并冻结页面时钟把该时序变成确定性复现：去掉等待 3/3 稳定失败，保留等待 5/5 通过。只动测试文件。
+- 完整 `pnpm release:gate` 在 `c5a4223` 上 27 步全部通过，未跳过数据库检查。运行环境：独立 PostgreSQL 17（`pgvector/pgvector:pg17`，127.0.0.1:5434）+ 本机 MinIO；库内行情用仓库自带的首启动回补（`backfillRecent`，币安官方接口、与 ingest 相同的幂等落库）写入 BTC/ETH 的真实 K 线（现货/永续 × 成交价/指数价/标记价 × 七个周期）。研究流程集成的到期结算要读「到期那一分钟」的已收盘指数价，门禁运行期间每 100 秒刷新一次 1m/5m 行情。
+- 以上是本地门禁与接口链路证据，不是 Android 真机、真实外部 Webhook 或生产自然行情命中的证据。
+
+## v0.29.0 生产部署（2026-12-20）
+
+- PR #93、#94、#95、#96 均以 rebase 合并，生产提交 `c5a4223` 对应 tag `v0.29.0`；各 PR CI、`c5a4223` 上的完整 release gate 与 Release 工作流（[run 50569650136](https://github.com/codevvvv9/biance-vision/actions/runs/50569650136)）均通过，三个镜像与 GitHub Release 已发布。
+- 首次改用 `deploy/vps/release.sh` 发版：预检时在线 WS 连接为 0；回收未使用镜像后完成 100.9MB 的 PostgreSQL 备份（`backups/biance-pre-v0.29.0-20261220T023046Z.dump.gz`）；切 tag 与 `BV_VERSION=0.29.0`，拉取镜像并核对 compose 解析到的镜像 tag；因无人在线未等待即起栈；migrate 退出码 0；本机 health `{"ok":true,"entry":"user-api"}`，公网 health 200，登录空请求体的 Origin 写冒烟返回 401（非 403）。收尾回收旧镜像 13.02GB，磁盘占用 34%。admin-api、app、worker、website、research-py 均运行 `0.29.0`，切换前后都没有在线连接被打断。
+- 公网验收：`/alerts` 的脚本块 `AlertsPage-oNlWprwp.js` 含「更多信号」按钮、进阶信号区与信号说明文案键；`/api/health/ready` 为 `{"ready":true}`，官网、`/alerts`、`/login` 返回 200。
+- 诊断写入修复的生产证据：未登录访问结构预警接口（401）后，`observability_inbox` 立即出现 `server / user / http_4xx` 记录——这是 12-09 以来收件箱里第一批来自 user-api 的记录；app、admin-api、worker 启动以来「诊断写入失败」告警均为 0，错误日志为 0。
+- 真实接口冒烟（临时普通账号，在 worker 容器创建，已删除）：登录 200；以 `signals: ["tlb_up","h2","double_top","h2"]`、`swingK: 1` 创建规则返回 201，落库为 `["double_top","h2","tlb_up"]`（按契约顺序去重）、`swingK: 1`、周期状态 `waiting_close`；未开放的 `h1` 返回 400 `structure_alert_invalid`；16 个信号全选返回 201；规则列表为 `[{swingK:3,n:16},{swingK:1,n:3}]`；退出 200。清理后 users 表无临时账号、无孤儿规则，`users.json` 按数据库重建为 7 条。
+- 服务器根修（PR #95 发现的回滚地雷）：`.env` 的 `COMPOSE_FILE` 改回 `docker-compose.yml:deploy/vps/compose.override.yml`；钉着 10-28 旧 digest 的 `deploy/release.override.yml` 是未被 git 跟踪的服务器本地文件，已归档到 `backups/stale-override-20261220T024026Z/`（改前的 `.env` 备份同目录，权限 600）。不带 `-f` 的 `docker compose config --images` 现在把全部应用镜像解析为 `0.29.0`，被跟踪文件无改动。
+- Android v0.1.4（fork 提交 `fa46416`，[run 50498331657](https://github.com/codevvvv9/PakePlus-Android/actions/runs/50498331657)，Release `DuckStrat-v0.1.4`）：`DuckStrat-v0.1.4.apk` 2,207,475 字节，SHA-256 `1332caab0ced56fff814c0e83395d6136af2f4fe06e7b0c869be48cf77b59b7c`；清单为包名 `com.duckstrat.alerts`、versionCode 1004、versionName 0.1.4。原生代码与 v0.1.3 逐字相同，只递增版本号以对齐网页 v0.29.0；APK 加载线上站点，进阶信号与摆动尺度控件无需重装即可见。
+- 以上是生产部署与接口链路证据，不是 Android 真机、真实外部 Webhook 或生产自然行情命中的证据。
 
 ## 尚未完成的验收
 
@@ -144,12 +174,12 @@ APK 顶层加载线上站点、不打包前端，所以摆动尺度本身随网�
 - 当前 Release 使用 PakePlus 模板的测试签名，仅适合个人/内部测试。正式分发前必须换成用户私有签名并重新构建。
 - 目标网络的 GeoIP/Origin 准入仍需在真机验证；不得为让 APK 可用而关闭现有地区或来源策略。
 - 摆动尺度的接口链路已随 v0.28.0 在生产用临时账号验证；仍需用真实账号保留一条非标准尺度规则，在生产自然行情下观察命中与延迟。
-- user-api 诊断写入 `observability_inbox` 的授权缺口（见 v0.28.0 生产部署一节）尚未修复。
-- v0.1.3 未在 Android 真机验证：从 v0.1.2 升级安装、结构预警通知点击进入命中详情、渠道显示名更新，以及 v0.1.2 旧版 App 在新网页下的回退表现。
+- 进阶信号的接口与界面已随 v0.29.0 在生产用临时账号验证；尚未在生产自然行情下观察进阶信号的真实命中与 Webhook 推送。
+- v0.1.4（原生代码与 v0.1.3 相同）未在 Android 真机验证：从旧版覆盖安装、结构预警通知点击进入命中详情、渠道显示名更新，以及旧版 App 在新网页下的回退表现。
 
 ## 后续验收顺序
 
-1. 用生产受控规则等待自然命中并测量收盘延迟；需要时另补完整研究 SSE 流程验收。
-2. 在 Android 13+ 真机安装上述 v0.1.3 APK（覆盖安装 v0.1.2），按 `deploy/pakeplus/README.md` 清单完成权限、通知、深链、旋转和重连检查。
+1. 用生产受控规则等待自然命中并测量收盘延迟（含进阶信号）；需要时另补完整研究 SSE 流程验收。
+2. 在 Android 13+ 真机安装上述 v0.1.4 APK（覆盖安装旧版），按 `deploy/pakeplus/README.md` 清单完成权限、通知、深链、旋转和重连检查。
 3. 如需进程外提醒，配置并验证独立 Webhook；否则明确保持不可用。
 4. 全部真实验收通过后，将本文件和 `docs/specs/ui.md` 状态升级为 `verified`。
