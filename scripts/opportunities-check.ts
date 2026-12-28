@@ -293,7 +293,7 @@ test('perp plan anchor: qty floors to step, 1R 640, take profits 98490 / 98810�
   const plan = buildPlan({ side: 'long', entry: 97850, stop: 97210, funds: 10000, riskPct: 0.01, stepSize: 0.001, grade: 'main' })
   assert.equal(plan.oneR, 640)
   // 公式（spec 文本）：数量 =（资金 × 风险比例）÷ 止损距离，按步长向下取整 → floor(100/640, 0.001) = 0.156。
-  // 方案/spec 锚点写 0.154，与公式不符（floor(0.15625)=0.156）；以公式为准，见 worker 报告偏离。
+  // 2026-12-28 裁决：spec 原锚点 0.154 为笔误，以公式为准 floor(100/640, 0.001)=0.156（币安 stepSize 向下取整）。
   assert.equal(plan.qty, 0.156)
   assert.equal(plan.riskAmount, 100)
   assert.deepEqual(plan.takeProfits.map((tp) => tp.price), [98490, 98810, 99130])
