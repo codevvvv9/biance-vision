@@ -1,8 +1,12 @@
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { and, asc, eq, lte } from 'drizzle-orm'
 import { DEFAULT_STRUCTURE_ALERT_SWING_K, structureAlertEventPath, structureAlertSwingK } from 'biance-vision-brooks'
 import type { StructureAlertProvider, StructureAlertSignalKind, StructureAlertSwingK } from 'biance-vision-brooks'
 import { requireDb } from '../market/common.js'
+import {
+  DELIVERY_CLAIM_LIMIT, DELIVERY_LEASE_MS, DELIVERY_MAX_ATTEMPTS, deliveryBackoffMs, runDeliveryQueue,
+} from '../delivery/queue.js'
+import type { DeliveryQueueAdapter, DeliverySendResult, DeliveryStatus, DeliveryTask } from '../delivery/queue.js'
 import { log } from '../logger.js'
 import { deliveries, events, settings } from './models.js'
 import type { StoredAlertEvent, StoredAlertSettings } from './models.js'
@@ -46,8 +50,6 @@ function decryptWebhook(setting: StoredAlertSettings) {
   return Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString('utf8')
 }
 
-type SendResult = 'sent' | 'retry' | 'failed'
-
 async function responseCode(response: Response, key: string): Promise<number | undefined> {
   const reader = response.body?.getReader()
   if (!reader) return
@@ -70,7 +72,10 @@ async function responseCode(response: Response, key: string): Promise<number | u
   }
 }
 
-export async function sendWebhook(setting: StoredAlertSettings, event?: StoredAlertEvent): Promise<SendResult> {
+/** 三家推送的统一发送：解密取 URL、按 provider 组 payload（title 截 32 字），正文末尾拼深链 */
+export async function sendWebhookMessage(setting: StoredAlertSettings,
+  message: { title: string; text: string; path: string },
+): Promise<DeliverySendResult> {
   let url: string
   try {
     url = decryptWebhook(setting)
@@ -78,26 +83,13 @@ export async function sendWebhook(setting: StoredAlertSettings, event?: StoredAl
     return 'failed'
   }
   if (providerFor(url) !== setting.provider) return 'failed'
-  const title = event ? `${event.evidence.rule.symbol} ${event.interval} 结构预警` : 'DuckStrat 结构预警测试'
   const configuredOrigin = process.env.BV_STRUCTURE_ALERT_ORIGIN ?? ''
   const parsedOrigin = URL.canParse(configuredOrigin) ? new URL(configuredOrigin) : null
   const origin = parsedOrigin && ['https:', 'http:'].includes(parsedOrigin.protocol) ? parsedOrigin.origin : 'https://duckstrat.com'
-  const eventLink = new URL(event ? structureAlertEventPath(event.id) : '/alerts?tab=structure', origin).href
-  const swingK = event ? structureAlertSwingK(event.evidence.swingK) : DEFAULT_STRUCTURE_ALERT_SWING_K
-  const text = event
-    ? [
-        title,
-        event.evidence.rule.marketType === 'spot' ? '币安现货' : '币安 USDT 永续',
-        `摆动尺度 ${SWING_K_TEXT[swingK]}（k=${swingK}）`,
-        `收盘 ${new Date(event.evidence.knownAt).toISOString()} · ${event.evidence.close}`,
-        // 证据来自 jsonb（类型是全部引擎信号种类）：按字符串安全查表，查不到的回落为种类名
-        event.evidence.matchedSignals.map((kind) => (SIGNAL_TEXT as Record<string, string | undefined>)[kind] ?? kind).join('、') ||
-          `Always In ${directionText(event.evidence.alwaysIn)} · 结构 ${directionText(event.evidence.structure)}`,
-        eventLink,
-      ].join('\n')
-    : `Webhook 测试消息\n${eventLink}`
+  const link = new URL(message.path, origin).href
+  const text = `${message.text}\n${link}`
   const payload = {
-    ftqq: { title: title.slice(0, 32), desp: text },
+    ftqq: { title: message.title.slice(0, 32), desp: text },
     wecom: { msgtype: 'text', text: { content: text } },
     feishu: { msg_type: 'text', content: { text } },
   }[setting.provider]
@@ -122,6 +114,24 @@ export async function sendWebhook(setting: StoredAlertSettings, event?: StoredAl
   }
 }
 
+export async function sendWebhook(setting: StoredAlertSettings, event?: StoredAlertEvent): Promise<DeliverySendResult> {
+  const title = event ? `${event.evidence.rule.symbol} ${event.interval} 结构预警` : 'DuckStrat 结构预警测试'
+  const path = event ? structureAlertEventPath(event.id) : '/alerts?tab=structure'
+  const swingK = event ? structureAlertSwingK(event.evidence.swingK) : DEFAULT_STRUCTURE_ALERT_SWING_K
+  const text = event
+    ? [
+        title,
+        event.evidence.rule.marketType === 'spot' ? '币安现货' : '币安 USDT 永续',
+        `摆动尺度 ${SWING_K_TEXT[swingK]}（k=${swingK}）`,
+        `收盘 ${new Date(event.evidence.knownAt).toISOString()} · ${event.evidence.close}`,
+        // 证据来自 jsonb（类型是全部引擎信号种类）：按字符串安全查表，查不到的回落为种类名
+        event.evidence.matchedSignals.map((kind) => (SIGNAL_TEXT as Record<string, string | undefined>)[kind] ?? kind).join('、') ||
+          `Always In ${directionText(event.evidence.alwaysIn)} · 结构 ${directionText(event.evidence.structure)}`,
+      ].join('\n')
+    : 'Webhook 测试消息'
+  return sendWebhookMessage(setting, { title, text, path })
+}
+
 function directionText(direction: string): string {
   return direction === 'bull' ? '多头' : direction === 'bear' ? '空头' : '未形成'
 }
@@ -140,39 +150,43 @@ const SIGNAL_TEXT: Record<StructureAlertSignalKind, string> = {
   TLB_BULL: '上破空头趋势线', TLB_BEAR: '下破多头趋势线',
 }
 
-const MAX_ATTEMPTS = 3
-const LEASE_MS = 90_000
+/** 结构预警投递的表访问：structure_alert_deliveries / events / settings 三步触库 */
+const alertDeliveryAdapter: DeliveryQueueAdapter<DeliveryTask> = {
+  async claim(now, leaseId, limit) {
+    return requireDb().transaction(async (tx) => {
+      const due = await tx.select().from(deliveries)
+        .where(and(eq(deliveries.status, 'pending'), lte(deliveries.dueAt, now)))
+        .orderBy(asc(deliveries.dueAt)).limit(limit).for('update', { skipLocked: true })
+      const active: DeliveryTask[] = []
+      for (const task of due) {
+        const expired = task.attempts >= DELIVERY_MAX_ATTEMPTS
+        await tx.update(deliveries).set(expired
+          ? { status: 'failed', leaseId: null }
+          : { attempts: task.attempts + 1, dueAt: now + DELIVERY_LEASE_MS, leaseId })
+          .where(eq(deliveries.eventId, task.eventId))
+        if (!expired) active.push({ id: task.eventId, attempts: task.attempts, settingsVersion: task.settingsVersion })
+      }
+      return active
+    })
+  },
+  async deliver(task) {
+    const [row] = await requireDb().select({ event: events, setting: settings }).from(events)
+      .leftJoin(settings, eq(settings.ownerId, events.ownerId)).where(eq(events.id, task.id))
+    const setting = row?.setting
+    return setting?.version === task.settingsVersion ? await sendWebhook(setting, row.event) : 'cancelled'
+  },
+  async settle(task, leaseId, status: DeliveryStatus, now) {
+    await requireDb().update(deliveries).set({ status, leaseId: null, dueAt: now + deliveryBackoffMs(task.attempts) })
+      .where(and(eq(deliveries.eventId, task.id), eq(deliveries.leaseId, leaseId)))
+  },
+  onBatchFull(size, limit) {
+    if (size === limit) log.info('structure-alerts', 'Webhook 待投递批次已满')
+  },
+  onFailed(task) {
+    log.warn('structure-alerts', 'Webhook 投递失败', task.id)
+  },
+}
 
 export async function processAlertDeliveries(now = Date.now()) {
-  const db = requireDb()
-  const leaseId = randomUUID()
-  const claimed = await db.transaction(async (tx) => {
-    const due = await tx.select().from(deliveries)
-      .where(and(eq(deliveries.status, 'pending'), lte(deliveries.dueAt, now)))
-      .orderBy(asc(deliveries.dueAt)).limit(12).for('update', { skipLocked: true })
-    const active = []
-    for (const task of due) {
-      const expired = task.attempts >= MAX_ATTEMPTS
-      await tx.update(deliveries).set(expired
-        ? { status: 'failed', leaseId: null }
-        : { attempts: task.attempts + 1, dueAt: now + LEASE_MS, leaseId })
-        .where(eq(deliveries.eventId, task.eventId))
-      if (!expired) active.push(task)
-    }
-    return active
-  })
-  if (claimed.length === 12) log.info('structure-alerts', 'Webhook 待投递批次已满')
-  for (let i = 0; i < claimed.length; i += 4) {
-    await Promise.all(claimed.slice(i, i + 4).map(async (task) => {
-      const [row] = await db.select({ event: events, setting: settings }).from(events)
-        .leftJoin(settings, eq(settings.ownerId, events.ownerId)).where(eq(events.id, task.eventId))
-      const setting = row?.setting
-      const result = setting?.version === task.settingsVersion ? await sendWebhook(setting, row.event) : 'cancelled'
-      const status = result === 'retry' ? task.attempts + 1 < MAX_ATTEMPTS ? 'pending' : 'failed' : result
-      await db.update(deliveries).set({ status, leaseId: null,
-        dueAt: Date.now() + (task.attempts === 0 ? 60_000 : 180_000),
-      }).where(and(eq(deliveries.eventId, task.eventId), eq(deliveries.leaseId, leaseId)))
-      if (status === 'failed') log.warn('structure-alerts', 'Webhook 投递失败', task.eventId)
-    }))
-  }
+  return runDeliveryQueue(alertDeliveryAdapter, now)
 }
