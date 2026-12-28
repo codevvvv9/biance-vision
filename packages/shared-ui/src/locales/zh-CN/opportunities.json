@@ -195,5 +195,18 @@
   },
   "required": "必填",
   "invalidPositive": "请输入大于 0 的数字",
-  "actionFailed": "操作失败，请稍后再试（{{code}}）"
+  "actionFailed": "操作失败，请稍后再试（{{code}}）",
+  "bookName": {
+    "event-contract": "事件合约",
+    "perpetual": "永续合约"
+  },
+  "closedAt": "收盘",
+  "passedGate": "四道闸门全部通过",
+  "pendingGate": "请在 App 确认页抄录付出与到账",
+  "planLine": "入场参考 / 止损",
+  "stop": "止损",
+  "windowNote": "下单窗口 2 分钟，过时放弃。",
+  "manageTitle": "持仓提醒",
+  "reminderTemplate": "{label}",
+  "exitLabel": "收盘触发离场条件：全部离场"
 }
