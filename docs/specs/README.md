@@ -12,7 +12,7 @@
 | [brooks-engine.md](brooks-engine.md) | 结构引擎 | 规则来源分级、三层状态机、knownAt、失效事件与因果性 | implemented |
 | [perpetual.md](perpetual.md) | 永续研究 | 持仓输入、动作域、计划盈亏、费用、资金费率与仓位上限 | partial |
 | [event-contracts.md](event-contracts.md) | 事件合约 | 手动报价、EV/盈亏平衡、期限桶匹配、到期结算 | partial |
-| [trading-opportunities.md](trading-opportunities.md) | 交易机会 | 事件合约 / 永续合约两本手册、K 线收盘评估、四道闸门、下单窗口与纪律、持仓跟踪与提醒 | planned |
+| [trading-opportunities.md](trading-opportunities.md) | 交易机会 | 事件合约 / 永续合约两本手册、K 线收盘评估、四道闸门、下单窗口与纪律、持仓跟踪与提醒 | implemented |
 | [prediction.md](prediction.md) | 预测与校准 | 特征/标签、分位数 GBM、样本划分、校准与模型注册表 | partial |
 | [knowledge-rag.md](knowledge-rag.md) | 知识库与 RAG | 导入、解析、规则卡、混合检索、引用与权限 | implemented |
 | [agent-orchestration.md](agent-orchestration.md) | Agent 编排 | 查询规划、角色、流水线、预算、失败恢复与校验器 | partial |
