@@ -1,0 +1,15 @@
+{
+  "bookName": {
+    "event-contract": "Event contract",
+    "perpetual": "Perpetual"
+  },
+  "closedAt": "close",
+  "passedGate": "All four gates passed",
+  "pendingGate": "Enter stake and payout from the app confirmation page",
+  "planLine": "Entry ref / stop",
+  "stop": "stop",
+  "windowNote": "Order window is 2 minutes; skip when expired.",
+  "manageTitle": "Position reminder",
+  "reminderTemplate": "{label}",
+  "exitLabel": "Close triggered the exit condition: exit all"
+}

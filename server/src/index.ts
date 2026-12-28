@@ -94,6 +94,7 @@ const clientIp = clientIpOf
 import { registerAiAccessGuard } from './aiAccess.js'
 import { registerMarketRoutes } from './market/routes.js'
 import { registerOpportunityRoutes } from './opportunities/routes.js'
+import { listenForOpportunities, routeOpportunityTo } from './opportunities/notify.js'
 import { registerStructureAlertRoutes } from './structureAlerts/routes.js'
 import { listenForStructureAlerts } from './structureAlerts/live.js'
 import { findAlertOwner } from './structureAlerts/store.js'
@@ -869,6 +870,18 @@ if (isDbAvailable()) {
     }))
   })
   app.addHook('onClose', stopStructureAlertForwarding)
+}
+
+// 机会实时：pg_notify('opportunity_event') → 取数 → 按 owner 转发到已有 /ws
+if (isDbAvailable()) {
+  const stopOpportunityForwarding = listenForOpportunities(async ({ opportunity, ownerId }) => {
+    await Promise.all([...clients].map(async ([ws, state]) => {
+      if (!routeOpportunityTo(state.alertOwnerId, ownerId)) return
+      if (await state.alertSessionAlive()) sendTo(ws, { type: 'opportunity', opportunity })
+      else ws.close(4001, 'unauthorized')
+    }))
+  })
+  app.addHook('onClose', stopOpportunityForwarding)
 }
 
 // 前端连接心跳：30s 一次 ping，无 pong 则断开
