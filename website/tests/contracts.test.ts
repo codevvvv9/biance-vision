@@ -74,11 +74,11 @@ test('public configuration rejects unsafe URL and contact values', () => {
 test('terminal return destinations and independently bundled draft consumer preserve the website contract', async () => {
   const { authReturnTo } = await import('../../web/src/research/uiMode')
   const terminal = await import('../../web/src/research/websiteEntry')
-  assert.equal(authReturnTo(''), '/research?ui=dev')
+  assert.equal(authReturnTo(''), '/opportunities')
   assert.equal(authReturnTo('?returnTo=%2F'), '/dashboard')
   assert.equal(authReturnTo('', { from: '/' }), '/dashboard')
   assert.equal(authReturnTo('?returnTo=%2Fresearch%3Fui%3Ddev%26conversation%3Dabc'), '/research?ui=dev&conversation=abc')
-  for (const candidate of ['https://evil.test', '//evil.test', '/\\evil.test', '/\nevil.test']) assert.equal(authReturnTo(`?returnTo=${encodeURIComponent(candidate)}`), '/research?ui=dev')
+  for (const candidate of ['https://evil.test', '//evil.test', '/\\evil.test', '/\nevil.test']) assert.equal(authReturnTo(`?returnTo=${encodeURIComponent(candidate)}`), '/opportunities')
   const draft = { version: 1, question: 'BTC structure?', scene: 'perp', symbol: 'BTCUSDT', horizon: '1h', locale: 'en-US', createdAt: Date.now() }
   for (const input of [JSON.stringify(draft), JSON.stringify({ ...draft, createdAt: 0 }), JSON.stringify({ ...draft, question: 'x'.repeat(2001) }), '{broken']) assert.deepEqual(terminal.parseEntry(input), parseEntry(input))
 })
