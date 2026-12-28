@@ -44,6 +44,7 @@
   "calibration_rejected": "校准被拒绝",
   "idempotency_conflict": "幂等键已用于不同内容的请求，请刷新后重试",
   "idempotency_in_progress": "相同请求正在处理中，请稍后查询结果",
+  "opportunity_invalid_transition": "机会当前状态不允许这个操作",
   "_status": {
     "400": "请求参数错误",
     "401": "请先登录",

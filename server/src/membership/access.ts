@@ -16,7 +16,7 @@ import { MembershipPlanSchema } from 'biance-vision-brooks'
 import type { MembershipFeatureAccess } from 'biance-vision-brooks'
 import { membershipDb, membershipError, type Executor } from './core.js'
 
-export type MembershipFeature = 'chat' | 'research' | 'translate'
+export type MembershipFeature = 'chat' | 'research' | 'translate' | 'opportunities'
 
 interface AccessRow {
   managed: boolean

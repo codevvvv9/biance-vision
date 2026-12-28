@@ -44,6 +44,7 @@
   "calibration_rejected": "Calibration rejected",
   "idempotency_conflict": "This idempotency key was already used for a different request; refresh and retry",
   "idempotency_in_progress": "An identical request is still processing; check the result shortly",
+  "opportunity_invalid_transition": "This action is not allowed for the opportunity's current status",
   "_status": {
     "400": "Invalid request",
     "401": "Please sign in first",

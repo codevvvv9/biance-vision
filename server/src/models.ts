@@ -630,10 +630,15 @@ export const eventQuotes = pgTable(
     previewAsOf: bigint('preview_as_of', { mode: 'number' }),
     /** 用户确认的事件风险预算（单笔可承受损失）；conditional_entry 门槛之一 */
     eventRiskBudget: numeric('event_risk_budget'),
+    /** 下单时关联的交易机会（0040，可空） */
+    opportunityId: text('opportunity_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('event_quotes_user_idx').on(table.userId, table.createdAt)],
+  (table) => [
+    index('event_quotes_user_idx').on(table.userId, table.createdAt),
+    index('event_quotes_opportunity_idx').on(table.opportunityId),
+  ],
 )
 
 /** 预测记录：概率唯一来自统计模块；特征/模型版本随记录冻结 */

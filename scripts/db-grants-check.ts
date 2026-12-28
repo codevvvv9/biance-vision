@@ -137,6 +137,14 @@ async function main(): Promise<void> {
       check(`结构预警表 ${table} 只读`, selected && write === '42501', String(write))
     }
 
+    // 交易机会五张表（T6）：user-api 可 SELECT/INSERT/UPDATE、不可 DELETE（证据链删除只属于 owner）
+    const { RW_NO_DELETE_TABLES } = await import('../server/src/dbGrants.js')
+    for (const table of RW_NO_DELETE_TABLES) {
+      const [rights] = await u.unsafe(`SELECT has_table_privilege(current_user,'${table}','SELECT,INSERT,UPDATE') AS rw,
+        has_table_privilege(current_user,'${table}','DELETE') AS del`)
+      check(`机会表 ${table} 可读写且不可 DELETE`, rights.rw === true && rights.del === false, JSON.stringify(rights))
+    }
+
     // 纯管理表：全被拒
     for (const t of ['eval_datasets', 'eval_runs', 'agent_versions', 'knowledge_manifest_entries']) {
       const r = await u.unsafe(`insert into ${t} default values`)
