@@ -17,6 +17,7 @@ import {
   FUNDING_INTERVAL_MS,
 } from '../server/src/research/perp/calc.js'
 import { EVENT_HORIZON_BUCKETS, evaluateEvent, matchHorizon, pickExpiryClose } from '../server/src/research/event/calc.js'
+import { breakevenWinRate, judgeBreakeven } from '../shared/src/opportunity/gate.js'
 
 let passed = 0
 let failed = 0
@@ -114,6 +115,17 @@ console.log('\n[永续] 强平价纪律')
   assert(liquidationInfo(null).price === null, '未提供 → 不输出估算')
   const u = liquidationInfo(55000)
   assert(u.price === 55000 && u.source === 'user_app', '用户录入值原样展示并标来源')
+}
+
+console.log('\n[事件] 手册闸门④：门槛 0.58 的判定与公式一致')
+{
+  const pass = judgeBreakeven(100, 180, 0.58)
+  assert(pass.status === 'pass' && pass.rate !== null && near(pass.rate, breakevenWinRate(100, 180)), '门槛 0.58：100/180 → pass 且 rate 与公式一致')
+  const fail = judgeBreakeven(100, 150, 0.58)
+  assert(fail.status === 'fail' && fail.rate !== null && near(fail.rate, 2 / 3), '门槛 0.58：100/150 → fail（保本 66.7%）')
+  const pending = judgeBreakeven(null, null, 0.58)
+  assert(pending.status === 'pending_input' && pending.rate === null, '未录入付出/到账 → 待输入，机会不能标记下单')
+  assert(near(breakevenWinRate(100, 180), 100 / 180), '公式单一来源：breakevenWinRate = stake/totalPayout')
 }
 
 console.log('\n[事件] EV 与盈亏平衡')
