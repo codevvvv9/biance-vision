@@ -38,6 +38,7 @@ jobs:
       - run: pnpm brooks:selftest
       - run: pnpm structure:check
       - run: pnpm research:calc-check
+      - run: pnpm opportunities:check
 
       # server tsc 编译 + web vite 生产构建
       - run: pnpm build

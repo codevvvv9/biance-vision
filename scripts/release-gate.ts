@@ -25,6 +25,7 @@ const steps: Step[] = [
   { name: '结构引擎自测（36 项）', cmd: 'pnpm brooks:selftest' },
   { name: '结构预警纯回放', cmd: 'pnpm structure:check' },
   { name: '产品计算锚点（30 项）', cmd: 'pnpm research:calc-check' },
+  { name: '交易机会纯回放（四道闸门/映射/腿比/R 跟踪）', cmd: 'pnpm opportunities:check' },
   { name: '管理端域名门禁（35 项）', cmd: 'pnpm admin:gate-check' },
   { name: '错误码 i18n 自测（8 项）', cmd: 'pnpm errors:selftest' },
   { name: '登录回归（入口同构/计数/锁定，需 PG）', cmd: 'pnpm login:regression', skip: skipDb },
