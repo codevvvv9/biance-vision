@@ -218,7 +218,7 @@ try {
   {
     const { context, page, errors } = await createPage(browser, false)
     errorGroups.push(errors)
-    await visit(page, '/login', '.auth-card')
+    await visit(page, '/login', '.auth-form-pane')
     const viewport = await page.locator('meta[name="viewport"]').getAttribute('content')
     assert.ok(viewport?.includes('viewport-fit=cover'), 'viewport must opt into safe-area insets')
     await assertFits(page, 'login')
