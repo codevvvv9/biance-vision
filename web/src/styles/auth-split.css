@@ -1,0 +1,237 @@
+/* T17 双栏登录页：左 56% 深色品牌面（AuthFx 星点/行情背景 + 细同心弧线），
+   右 44% 浅色表单面（--bv-paper*）。全部颜色走 tokens（packages/brand/tokens.css
+   与本目录 tokens.css），不写死色值；断点 ≥1024 双列，以下单列。 */
+
+.auth-split {
+  min-height: calc(100vh - 60px);
+  min-height: calc(100dvh - 60px);
+  display: flex;
+  align-items: stretch;
+  /* 抵消 .main 的上下左右 padding，双栏通铺满视口（mobile 断点同步调整） */
+  margin: -20px -22px -40px;
+}
+
+/* ---------- 左：品牌面 ---------- */
+.auth-brand-pane {
+  position: relative;
+  flex: 0 0 56%;
+  max-width: 56%;
+  overflow: hidden;
+  background: var(--bv-ink);
+  display: flex;
+  align-items: center;
+  padding: 40px clamp(28px, 5vw, 72px);
+}
+/* AuthFx 原为 fixed 全屏背景，这里收进品牌面内部 */
+.auth-brand-pane .auth-fx {
+  position: absolute;
+}
+.auth-brand-arcs {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.auth-brand-inner {
+  position: relative;
+  max-width: 520px;
+}
+.auth-brand-mark {
+  width: 88px;
+  height: 88px;
+  margin-bottom: 24px;
+}
+.auth-brand-eyebrow {
+  margin: 0;
+  color: var(--bv-muted);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+}
+.auth-brand-title {
+  margin: 14px 0;
+  font-size: clamp(30px, 3vw, 42px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--bv-text);
+}
+.auth-brand-promise {
+  margin: 0;
+  font-size: 17px;
+  color: var(--bv-muted);
+}
+.auth-brand-facts {
+  margin: 44px 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 32px;
+  width: max-content;
+}
+.auth-brand-facts dt {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--bv-cyan);
+}
+.auth-brand-facts dd {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--bv-muted);
+}
+
+/* ---------- 右：表单面 ---------- */
+.auth-form-pane {
+  position: relative;
+  flex: 1 1 44%;
+  min-width: 0;
+  background: var(--bv-paper);
+  color: var(--bv-paper-text);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 48px clamp(24px, 4vw, 64px);
+}
+/* 角落语言切换（沿用 components.css 的 .auth-lang 定位，只换浅色面配色） */
+.auth-form-pane .auth-lang a,
+.auth-form-pane .auth-lang button {
+  color: var(--bv-paper-muted);
+}
+.auth-form-pane .lang-menu .icon-btn {
+  background: transparent;
+  border-color: var(--bv-paper-line);
+  color: var(--bv-paper-muted);
+}
+.auth-form-pane .lang-menu .icon-btn:hover,
+.auth-form-pane .lang-menu .icon-btn.active {
+  color: var(--bv-paper-text);
+  border-color: var(--bv-cyan);
+}
+.auth-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+.auth-pane-brand-name {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--bv-paper-text);
+}
+.auth-pane-brand-name small {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--bv-paper-muted);
+  margin-top: 2px;
+}
+.auth-pane-title {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--bv-paper-text);
+}
+.auth-pane-lead {
+  margin: 0 0 24px;
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--bv-paper-muted);
+}
+.auth-form-pane .auth-field > span {
+  color: var(--bv-paper-text);
+}
+/* 必填红星 */
+.auth-required {
+  font-style: normal;
+  color: var(--down);
+  margin-left: 3px;
+}
+.auth-form-pane .auth-field input {
+  background: transparent;
+  border: 1px solid var(--bv-paper-line);
+  color: var(--bv-paper-text);
+}
+.auth-form-pane .auth-field input::placeholder {
+  color: var(--bv-paper-muted);
+  opacity: 0.8;
+}
+.auth-form-pane .auth-field input:focus {
+  border-color: var(--bv-cyan);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bv-cyan) 18%, transparent);
+}
+.auth-form-pane .auth-field input[aria-invalid] {
+  border-color: color-mix(in srgb, var(--down) 60%, var(--bv-paper-line));
+}
+.auth-field-error {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--down);
+}
+.auth-field-hint {
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--bv-paper-muted);
+}
+.auth-agreement {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--bv-paper-text);
+  cursor: pointer;
+}
+.auth-agreement input {
+  margin-top: 3px;
+  accent-color: var(--bv-cyan);
+}
+.auth-agreement a {
+  color: var(--bv-paper-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.auth-form-pane .auth-error {
+  background: color-mix(in srgb, var(--down) 8%, var(--bv-paper));
+  border-color: color-mix(in srgb, var(--down) 35%, transparent);
+  color: var(--down);
+}
+.auth-form-pane .auth-submit {
+  letter-spacing: 0.35em;
+  text-indent: 0.35em;
+}
+.auth-form-pane .auth-foot {
+  color: var(--bv-paper-muted);
+  margin-top: 18px;
+}
+.auth-form-pane .auth-foot a {
+  color: var(--bv-paper-text);
+}
+
+/* ---------- 响应式：≥1024 双列，以下单列（品牌面收起，只留表单 + 小品牌行） ---------- */
+@media (max-width: 1023px) {
+  .auth-split {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .auth-brand-pane {
+    display: none;
+  }
+  .auth-form-pane {
+    padding: 40px 20px calc(40px + env(safe-area-inset-bottom, 0px));
+  }
+  .auth-split {
+    margin: -14px -12px -30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-brand-arcs {
+    display: none;
+  }
+}

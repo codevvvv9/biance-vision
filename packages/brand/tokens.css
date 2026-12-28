@@ -8,3 +8,11 @@
   --bv-violet: #b5a6ed;
   --bv-line: rgba(179, 200, 225, .13);
 }
+
+/* 官网登录右栏浅色面（左暗右浅双栏，见 docs/trading-opportunities-plan.md §2.7） */
+:root {
+  --bv-paper: #f3f5f9;
+  --bv-paper-text: #141c29;
+  --bv-paper-muted: #56657b;
+  --bv-paper-line: #d6dce6;
+}

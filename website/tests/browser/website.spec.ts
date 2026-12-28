@@ -31,6 +31,18 @@ test('responsive home remains readable and navigation preserves the same page', 
   page.on('pageerror', e => errors.push(e.message))
   await page.goto('/en')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Navigate risk')
+  // T17 导航精简：顶部主导航只留「使用指南」，会员套餐 / 研究方法 / 研究演示移出（页面与路由保留，页脚仍有入口）
+  const mainNavigation = page.getByRole('navigation', { name: 'Main navigation', exact: true })
+  await expect(mainNavigation.locator('.nav-links a')).toHaveCount(1)
+  await expect(mainNavigation.locator('.nav-links a').first()).toHaveAttribute('href', '/en/guides')
+  for (const path of ['pricing', 'methodology', 'demo']) {
+    await expect(mainNavigation.locator(`.nav-links a[href="/en/${path}"]`)).toHaveCount(0)
+  }
+  // 页脚入口保留（会员套餐本轮无页脚链接，方法与演示维持原有页脚入口）
+  for (const path of ['methodology', 'demo']) {
+    await expect(page.locator(`.footer-links a[href="/en/${path}"]`).first()).toBeAttached()
+  }
+  await expect(page.locator('.site-header .brand-name')).toContainText('Price action & strategy research community')
   await expect(page.getByRole('link', { name: 'View research demo', exact: true }).first()).toHaveAttribute('href', '/en/demo')
   for (const width of [390, 768, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 })
