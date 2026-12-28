@@ -48,10 +48,10 @@ test('bilingual guides and teaching cases remain paired with substantive readabl
     for (const guide of guides(locale)) assert.ok(guide.title && guide.description)
   }
 })
-test('login returns to the research workspace without carrying a private question in the URL', () => {
+test('login returns to the opportunities landing page without carrying a private question in the URL', () => {
   const url = new URL(loginUrl('en'), 'https://example.org')
   assert.equal(url.pathname, '/login')
-  assert.equal(url.searchParams.get('returnTo'), '/research?ui=dev')
+  assert.equal(url.searchParams.get('returnTo'), '/opportunities')
   assert.equal(url.searchParams.has('question'), false)
 })
 test('public configuration rejects unsafe URL and contact values', () => {
