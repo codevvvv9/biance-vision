@@ -57,11 +57,31 @@ export function registerObservabilityAdminRoutes(
       min(due_at) FILTER (WHERE status = 'pending') AS oldest_pending_at,
       coalesce(max(attempts) FILTER (WHERE status = 'pending'), 0) AS max_attempts
       FROM structure_alert_deliveries`)
+    const opportunityRows = await db.execute(sql`SELECT
+      count(*) FILTER (WHERE created_at >= (extract(epoch FROM now()) * 1000)::bigint - 86400000 AND status <> 'rejected') AS opportunities_24h,
+      count(*) FILTER (WHERE created_at >= (extract(epoch FROM now()) * 1000)::bigint - 86400000 AND status = 'rejected') AS rejected_24h,
+      coalesce(avg(greatest(0, created_at - close_time)), 0)::float8 AS avg_latency_ms,
+      coalesce(max(greatest(0, created_at - close_time)), 0) AS max_latency_ms
+      FROM opportunities
+      WHERE created_at >= (extract(epoch FROM now()) * 1000)::bigint - 86400000`)
+    const opportunityPeriodRows = await db.execute(sql`SELECT
+      count(*) FILTER (WHERE status = 'monitoring') AS monitoring,
+      count(*) FILTER (WHERE status = 'waiting_close') AS waiting_close,
+      count(*) FILTER (WHERE status = 'waiting_gap') AS waiting_gap,
+      count(*) FILTER (WHERE status = 'insufficient_data') AS insufficient_data
+      FROM opportunity_periods`)
+    const opportunityDeliveryRows = await db.execute(sql`SELECT
+      count(*) FILTER (WHERE status = 'pending') AS pending,
+      count(*) FILTER (WHERE status = 'failed') AS failed
+      FROM opportunity_deliveries`)
     const i = (inbox as unknown as Array<Record<string, unknown>>)[0] ?? {}
     const e = (errors as unknown as Array<Record<string, unknown>>)[0] ?? {}
     const se = (structureEvents as unknown as Array<Record<string, unknown>>)[0] ?? {}
     const sp = (structurePeriods as unknown as Array<Record<string, unknown>>)[0] ?? {}
     const sd = (structureDeliveries as unknown as Array<Record<string, unknown>>)[0] ?? {}
+    const oc = (opportunityRows as unknown as Array<Record<string, unknown>>)[0] ?? {}
+    const op = (opportunityPeriodRows as unknown as Array<Record<string, unknown>>)[0] ?? {}
+    const od = (opportunityDeliveryRows as unknown as Array<Record<string, unknown>>)[0] ?? {}
     const hbAt = Number((hb as unknown as Array<{ at: string }>)[0]?.at ?? 0)
     return {
       dbAvailable: true,
@@ -84,6 +104,20 @@ export function registerObservabilityAdminRoutes(
         failedDeliveries: Number(sd.failed ?? 0),
         oldestPendingAt: sd.oldest_pending_at == null ? null : Number(sd.oldest_pending_at),
         maxDeliveryAttempts: Number(sd.max_attempts ?? 0),
+      },
+      opportunities: {
+        opportunities24h: Number(oc.opportunities_24h ?? 0),
+        rejected24h: Number(oc.rejected_24h ?? 0),
+        avgLatencyMs: Math.round(Number(oc.avg_latency_ms ?? 0)),
+        maxLatencyMs: Number(oc.max_latency_ms ?? 0),
+        periodStatus: {
+          monitoring: Number(op.monitoring ?? 0),
+          waitingClose: Number(op.waiting_close ?? 0),
+          waitingGap: Number(op.waiting_gap ?? 0),
+          insufficientData: Number(op.insufficient_data ?? 0),
+        },
+        pendingDeliveries: Number(od.pending ?? 0),
+        failedDeliveries: Number(od.failed ?? 0),
       },
       observedAt: new Date().toISOString(),
     }
