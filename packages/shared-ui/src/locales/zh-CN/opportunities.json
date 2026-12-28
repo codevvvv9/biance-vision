@@ -70,6 +70,7 @@
     "delivered": "提醒已送达：站内通知 · {{time}}",
     "mutedDailyLimit": "今日已满额：此机会只记录、不提醒",
     "kindLabel": "{{interval}} {{kind}}",
+    "swingStandard": "标准·{{k}}",
     "directionHigher": "Higher",
     "directionLower": "Lower",
     "long": "做多",
@@ -150,6 +151,8 @@
   },
   "eventPage": {
     "title": "事件合约",
+    "marketUsdm": "USDT 永续",
+    "marketSpot": "现货",
     "symbol": "交易对",
     "tiers": "四档梯子",
     "tierTrigger": "触发源：{{source}}",

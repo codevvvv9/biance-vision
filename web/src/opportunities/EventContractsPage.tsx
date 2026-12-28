@@ -162,7 +162,7 @@ export default function EventContractsPage(): JSX.Element {
       <header className="opp-header">
         <div>
           <h1>{t('opportunities:eventPage.title')}</h1>
-          <p className="opp-status-line">{EVENT_PLAYBOOK.marketTypes[0] === 'usdm_perp' ? 'USDT 永续' : '现货'} · 标准·{EVENT_PLAYBOOK.swingK} · {t('opportunities:eventPage.footer')}</p>
+          <p className="opp-status-line">{EVENT_PLAYBOOK.marketTypes[0] === 'usdm_perp' ? t('opportunities:eventPage.marketUsdm') : t('opportunities:eventPage.marketSpot')} · 标准·{EVENT_PLAYBOOK.swingK} · {t('opportunities:eventPage.footer')}</p>
         </div>
         <label className="opp-symbol-select">
           {t('opportunities:eventPage.symbol')}

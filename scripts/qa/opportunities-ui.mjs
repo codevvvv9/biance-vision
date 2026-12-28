@@ -1,0 +1,501 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { chromium, launchOptions } from './workbench-harness.mjs'
+
+/**
+ * T16 交易机会浏览器验收（docs/trading-opportunities-plan.md §4 T16）：
+ * Chromium + 受控 route 接口 + routeWebSocket（仿 structure-alerts-ui.mjs），
+ * 接口形状来自 shared/src/contract/opportunities.ts 真实 schema。
+ * 运行：pnpm opportunities:ui-check（或 OPPORTUNITIES_URL=http://127.0.0.1:<port> 指定已有 vite）
+ */
+const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
+const baseUrl = (process.env.OPPORTUNITIES_URL || 'http://127.0.0.1:17935').replace(/\/$/, '')
+let server
+
+async function reachable() {
+  try {
+    const response = await fetch(baseUrl, { signal: AbortSignal.timeout(1000) })
+    return response.status < 500
+  } catch {
+    return false
+  }
+}
+
+async function ensureServer() {
+  if (await reachable()) return
+  const port = new URL(baseUrl).port || '80'
+  server = spawn('pnpm', ['--filter', 'biance-vision-web', 'exec', 'vite', '--host', '127.0.0.1', '--port', port, '--strictPort'], {
+    cwd: repoRoot,
+    stdio: 'ignore',
+  })
+  for (let attempt = 0; attempt < 80; attempt++) {
+    if (await reachable()) return
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+  throw new Error(`Vite did not start at ${baseUrl}`)
+}
+
+// ---- 受控接口的固定数据（形状 = shared/src/contract/opportunities.ts） ----
+const now = Date.now()
+const openTime = Math.floor(now / 300_000) * 300_000 - 300_000
+const closeTime = openTime + 299_999
+
+const step = (gate, status, evidence = {}) => ({ gate, status, vetoes: [], evidence })
+const PASS_STEP = (evidence) => step('vetoes', 'pass', evidence)
+const legRatio = { method: 'hl_ref', available: true, recentLeg: 12.5, prevLeg: 30, ratio: 0.4167 }
+
+function makeReport({ kind = 'H2', interval = '5m', side = 'Higher', horizon = '10m', steps, plan = null, outcome = { horizon, side } }) {
+  const direction = side === 'Lower' ? 'bear' : 'bull'
+  return {
+    playbookId: 'event-contract', kind, interval, direction, openTime, closeTime,
+    ref: {}, legRatio, steps: [steps[0], steps[1], steps[2], steps[3]],
+    passed: steps.every((s) => s.status === 'pass' || s.status === 'pending_input'),
+    canTake: false, outcome, plan,
+    expiresAt: null,
+  }
+}
+
+function makeOpp({ id, status = 'active', playbookId = 'event-contract', symbol = 'BTCUSDT', interval = '5m', kind = 'H2', knownAt = now - 5000, expiresAt = null, report, grade = 'main' }) {
+  return {
+    id, playbookId, marketType: 'usdm_perp', symbol, interval, openTime, closeTime, knownAt,
+    kind, grade, direction: report.direction, status, expiresAt, notified: true, muteReason: null,
+    report, createdAt: now - 4000,
+  }
+}
+
+const EVIDENCE_ALIGN_BEAR = { signalAi: 'bull', signalStructure: 'bull', higherDirection: 'bear' }
+const EVIDENCE_LEG = { barbwire: false, whipsaw: false, ratio: 0.4167, recentLeg: 12.5, prevLeg: 30 }
+const EVIDENCE_MAP = { note: '5m H2 → 10 分钟 Higher' }
+const EVIDENCE_GATE4 = { note: '待输入（在 App 确认页抄录付出/到账）' }
+
+/** 闸门四态样例：①通过 ②排除 ③未评估 ④待输入 */
+const fourStateSteps = [
+  PASS_STEP(EVIDENCE_LEG),
+  step('alignment', 'fail', EVIDENCE_ALIGN_BEAR),
+  step('mapping', 'skipped', EVIDENCE_MAP),
+  step('threshold', 'pending_input', EVIDENCE_GATE4),
+]
+/** 全通过样例（保本输入与下单走这张卡） */
+const allPassSteps = [
+  PASS_STEP(EVIDENCE_LEG),
+  step('alignment', 'pass', { signalAi: 'bull', signalStructure: 'bull', higherDirection: 'bull' }),
+  step('mapping', 'pass', EVIDENCE_MAP),
+  step('threshold', 'pending_input', EVIDENCE_GATE4),
+]
+
+const perpPlan = {
+  side: 'long', entry: 97850, stop: 97210, oneR: 640, riskAmount: 100, qty: 0.154,
+  breakevenPrice: 98490,
+  takeProfits: [
+    { rMultiple: 1, price: 98490, closePct: 45 },
+    { rMultiple: 1.5, price: 98810, closePct: 30 },
+    { rMultiple: 2, price: 99130, closePct: 25 },
+  ],
+}
+const perpReport = {
+  playbookId: 'perpetual', kind: 'H2', interval: '4h', direction: 'bull', openTime, closeTime,
+  ref: {}, legRatio: { method: 'adjacent', available: true, recentLeg: 40, prevLeg: 50, ratio: 0.8 },
+  steps: [
+    step('vetoes', 'pass', { barbwire: false, ratio: 0.8, recentLeg: 40, prevLeg: 50 }),
+    step('alignment', 'pass', { signalAi: 'bull', signalStructure: 'bull', higherDirection: 'bull' }),
+    step('mapping', 'skipped', { note: '永续无映射' }),
+    step('threshold', 'skipped', { note: '无保本胜率门槛' }),
+  ],
+  passed: true, canTake: true,
+  outcome: { horizon: 'perp', side: 'Higher' }, plan: perpPlan, expiresAt: null,
+}
+
+// 状态：机会行 + 纪律计数（POST actions 后更新，模拟服务端状态机）
+const live = makeOpp({ id: 'opp-live-1', expiresAt: now + 90_000, report: makeReport({ steps: allPassSteps }) })
+const expiring = makeOpp({ id: 'opp-expiring-1', expiresAt: now + 6000, report: makeReport({ steps: fourStateSteps }) })
+const wsEvent = makeOpp({ id: 'opp-ws-1', symbol: 'SOLUSDT', kind: 'H2', knownAt: now - 10_000, expiresAt: now + 60_000, report: makeReport({ steps: allPassSteps }) })
+const missed = makeOpp({ id: 'opp-missed-1', knownAt: wsEvent.knownAt + 1000, expiresAt: now + 60_000, report: makeReport({ steps: allPassSteps }) })
+const rejected = makeOpp({
+  id: 'opp-rej-1', status: 'rejected', kind: 'H2',
+  report: makeReport({ steps: fourStateSteps, outcome: null }),
+})
+const perp = makeOpp({ id: 'opp-perp-1', playbookId: 'perpetual', symbol: 'ETHUSDT', interval: '4h', report: perpReport })
+
+const baseDiscipline = () => ({
+  'event-contract': { takenToday: 0, maxPerDay: 3, tiers: {} },
+  perpetual: { takenToday: 0, maxPerDay: 3, tiers: {} },
+})
+const monitorSeries = [
+  { playbookId: 'event-contract', marketType: 'usdm_perp', symbol: 'BTCUSDT', interval: '5m', status: 'monitoring', openTime, evaluatedAt: now },
+  { playbookId: 'perpetual', marketType: 'usdm_perp', symbol: 'ETHUSDT', interval: '4h', status: 'monitoring', openTime, evaluatedAt: now },
+  { playbookId: 'event-contract', marketType: 'usdm_perp', symbol: 'BTCUSDT', interval: '4h', status: 'monitoring', openTime, evaluatedAt: now },
+]
+let discipline = baseDiscipline()
+let listMode = 'hold' // hold=首屏挂起（加载态）→ normal → empty → error
+let holdRelease = null
+const catchupQueries = []
+
+// 手册抽屉 fixtures（形状 = shared PlaybookDefinition + StoredSettings）
+const playbookDefs = [
+  {
+    id: 'event-contract', name: '事件合约手册', marketTypes: ['usdm_perp', 'spot'], swingK: 3,
+    legMaxPct: 100, requiresDirectionClear: false, breakevenMaxRate: 0.58, holdBars: 2,
+    validity: { kind: 'window', seconds: 120 },
+    rules: [
+      { id: 'R1', interval: '5m', kinds: ['H2', 'L2'], grade: 'main', requiresTrend: false, higher: '15m', horizon: '10m', side: 'by_direction', window: true },
+      { id: 'R6', interval: '4h', kinds: ['always_in_hold'], grade: 'state', requiresTrend: false, higher: '1d', horizon: '1d', side: 'by_direction', window: false },
+    ],
+  },
+  {
+    id: 'perpetual', name: '永续合约手册', marketTypes: ['usdm_perp'], swingK: 3,
+    legMaxPct: 120, requiresDirectionClear: true, breakevenMaxRate: null, holdBars: 2,
+    validity: { kind: 'until_invalidated' },
+    rules: [
+      { id: 'P1', interval: '4h', kinds: ['H2', 'L2'], grade: 'main', requiresTrend: false, higher: '1d', horizon: 'perp', side: 'by_direction', window: false },
+    ],
+  },
+]
+const playbookSettings = () => [
+  {
+    playbookId: 'event-contract', enabled: true, marketType: 'usdm_perp', symbols: ['BTCUSDT', 'ETHUSDT'],
+    params: { legMaxPct: 100, maxPerDay: 3, funds: 10000, riskPct: 0.01, stakePct: [0.005, 0.01], stepSize: 0.001, holdBars: 2, maxBreakevenRate: 0.58, timezone: 'Asia/Shanghai' },
+    settingsKey: 'ev-settings', effectiveAt: now, updatedAt: now,
+  },
+  {
+    playbookId: 'perpetual', enabled: true, marketType: 'usdm_perp', symbols: ['BTCUSDT', 'ETHUSDT'],
+    params: { legMaxPct: 120, maxPerDay: 3, funds: 10000, riskPct: 0.01, stakePct: [0.005, 0.01], stepSize: 0.001, holdBars: 2, maxBreakevenRate: 0.58, timezone: 'Asia/Shanghai' },
+    settingsKey: 'perp-settings', effectiveAt: now, updatedAt: now,
+  },
+]
+
+let liveCurrent = live
+const opportunityList = () => [liveCurrent, expiring, wsEvent, perp, rejected]
+const metaOf = () => ({ discipline, monitor: { checkedAt: now, series: monitorSeries } })
+
+const listResult = () => {
+  if (listMode === 'error') return { status: 500, body: { error: 'fixture-down' } }
+  if (listMode === 'empty') return { status: 200, body: { opportunities: [], next: null, meta: { discipline: baseDiscipline(), monitor: { checkedAt: 0, series: [] } } } }
+  return { status: 200, body: { opportunities: opportunityList(), next: null, meta: metaOf() } }
+}
+
+const candles = Array.from({ length: 40 }, (_, i) => {
+  const ot = openTime - (39 - i) * 300_000
+  const base = 64000 + Math.sin(i / 3) * 40
+  return {
+    openTime: ot, closeTime: ot + 299_999, open: String(base - 10), close: String(base),
+    low: String(base - 45), high: String(base + 35), volume: '120', quoteVolume: '7680000', isClosed: true,
+  }
+})
+
+let browser
+
+const checks = []
+const record = (group, name) => {
+  checks.push({ group, name })
+  console.log(`  ✔ [${group}] ${name}`)
+}
+let socket
+
+try {
+  await ensureServer()
+  browser = await chromium.launch(launchOptions)
+  const context = await browser.newContext({ viewport: { width: 1440, height: 950 }, locale: 'zh-CN', reducedMotion: 'reduce' })
+  await context.addInitScript(() => {
+    sessionStorage.setItem('bv.research.autorun.session.v1', '1')
+    window.testNotifications = []
+    window.Notification = class {
+      static permission = 'granted'
+      constructor(title, options) { window.testNotifications.push({ title, ...options }) }
+    }
+  })
+  await context.routeWebSocket('**/ws', (connection) => { socket = connection })
+  await context.route('**/api/**', async (route) => {
+    try {
+    const request = route.request()
+    const url = new URL(request.url())
+    const p = url.pathname
+    const respond = (json, status = 200) => route.fulfill({ json, status })
+    if (p === '/api/auth/me') return respond({ user: { username: 'opportunities-fixture', role: 'user' } })
+    if (p === '/api/users/me/membership') return respond({
+      managed: true, status: 'active', current: null, upcoming: [], usedToday: 0, remainingToday: 0,
+      nextResetAt: now + 86400000, serverTime: now, refresh: { userSeconds: 60, revision: 1 },
+      contacts: { telegram: '', email: '' }, access: { research: { allowed: true, source: 'membership', reason: null } },
+    })
+    if (p === '/api/conversations') return respond({ conversations: [] })
+    if (p === '/api/portfolio') return respond({ positions: [] })
+    if (p === '/api/event-quotes') return respond({ quotes: [] })
+    if (p === '/api/ai/settings') return respond({ enabled: false, configured: false })
+    if (p === '/api/auth/csrf') return respond({ token: 'fixture' })
+    if (p === '/api/alerts/history') return respond({ history: [] })
+    if (p === '/api/market/candles') return respond({ candles })
+    if (p === '/api/opportunities' && url.searchParams.has('status')) {
+      // MarketContext 断线/上线补拉：since 游标之上返回新机会
+      catchupQueries.push(url.searchParams)
+      const since = url.searchParams.get('since')
+      const rows = since !== null
+        ? [missed].filter((o) => o.knownAt >= Number(since) && o.status === 'active')
+        : []
+      return respond({ opportunities: rows })
+    }
+    if (p === '/api/opportunities' && request.method() === 'GET') {
+      if (listMode === 'hold') await new Promise((resolve) => { holdRelease = resolve })
+      const { status, body } = listResult()
+      return respond(body, status)
+    }
+    if (p === '/api/opportunities/playbooks' && request.method() === 'GET') {
+      return respond({ playbooks: playbookDefs, settings: playbookSettings() })
+    }
+    if (p === '/api/opportunities/playbooks/event-contract/settings' && request.method() === 'PUT') {
+      const body = request.postDataJSON()
+      assert.equal(body.playbookId, 'event-contract', 'drawer save posts the event-contract playbook')
+      assert.equal(body.params.legMaxPct, 150, 'drawer save carries the corrected leg threshold')
+      return respond({ settings: { ...body, settingsKey: 'ev-settings', effectiveAt: now, updatedAt: Date.now() } })
+    }
+    const actionMatch = p.match(/^\/api\/opportunities\/([^/]+)\/actions$/)
+    if (actionMatch && request.method() === 'POST') {
+      const body = JSON.parse(request.postData() ?? '{}')
+      const target = [live, perp].find((o) => o.id === decodeURIComponent(actionMatch[1]))
+      assert.ok(target, 'action targets a known opportunity')
+      if (body.action === 'taken') {
+        assert.equal(body.stake, 100)
+        assert.equal(body.totalPayout, 180)
+        liveCurrent = { ...live, status: 'taken' }
+        discipline = {
+          'event-contract': { takenToday: 3, maxPerDay: 3, tiers: { '10m': 1 } },
+          perpetual: { takenToday: 3, maxPerDay: 3, tiers: {} },
+        }
+        return respond({ opportunity: liveCurrent })
+      }
+      return respond({ opportunity: target })
+    }
+    const detailMatch = p.match(/^\/api\/opportunities\/([^/]+)$/)
+    if (detailMatch && request.method() === 'GET') {
+      const id = decodeURIComponent(detailMatch[1])
+      const target = [live, expiring, wsEvent, missed, perp, rejected].find((o) => o.id === id)
+      if (!target) return respond({ error: 'not found' }, 404)
+      return respond({ opportunity: target })
+    }
+    return respond({})
+    } catch (error) {
+      console.log('ROUTE-ERR', new URL(route.request().url()).pathname, error.message)
+      return route.fulfill({ json: { error: error.message }, status: 500 })
+    }
+  })
+
+  const page = await context.newPage()
+  page.setDefaultTimeout(15000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+
+  // ---- 1. 加载态（首屏挂起 → skeleton） ----
+  await page.goto(baseUrl + '/opportunities?lang=zh-CN')
+  try {
+    await page.getByTestId('opp-skeleton').waitFor()
+  } catch (error) {
+    throw new Error(`${error.message}\nURL: ${page.url()}\nErrors: ${errors.join(' | ')}\nBody: ${(await page.locator('body').innerText()).slice(0, 1200)}`)
+  }
+  record('三态', '加载中 skeleton 可见')
+  listMode = 'normal'
+  holdRelease?.()
+  await page.getByTestId('opp-stream').locator('[data-testid=opportunity-card]').first().waitFor()
+  record('三态', '数据到达后进入机会流')
+
+  // ---- 2. 1440 无横向溢出 ----
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'desktop 1440 has no horizontal overflow')
+  record('视口', '1440 无横向溢出')
+
+  // ---- 3. 倒计时归零 → 过期态 ----
+  const expiringCardEl = page.locator('[data-testid=opportunity-card]').filter({ hasText: '已过期' }).first()
+  await page.locator('.opp-countdown').filter({ hasText: '剩余 00:' }).first().waitFor()
+  await expiringCardEl.waitFor()
+  await page.getByText('收盘后 2 分钟内下单，过时放弃').waitFor()
+  assert.ok(await expiringCardEl.evaluate((el) => el.classList.contains('opp-card-expired')), 'expired card carries the expired style')
+  await expiringCardEl.getByRole('button', { name: '查看证据' }).waitFor()
+  assert.equal(await expiringCardEl.getByRole('button', { name: '已下单' }).count(), 0, 'expired card has no order action')
+  record('倒计时', '归零后进入过期态，动作只剩查看证据')
+
+  // ---- 4. 闸门四态（通过/排除/未评估/待输入 同一条闸门条） ----
+  const gateStrip = expiringCardEl.getByTestId('gate-strip')
+  await gateStrip.waitFor()
+  for (const status of ['pass', 'fail', 'skipped', 'pending_input']) {
+    await gateStrip.locator(`[data-status=${status}]`).first().waitFor()
+  }
+  await gateStrip.locator('.opp-gate.pass .st').filter({ hasText: '通过' }).waitFor()
+  await gateStrip.locator('.opp-gate.fail .st').filter({ hasText: '排除' }).waitFor()
+  await gateStrip.locator('.opp-gate.skip .st').filter({ hasText: '未评估' }).waitFor()
+  await gateStrip.locator('.opp-gate.wait .st').filter({ hasText: '待输入' }).waitFor()
+  record('闸门', '四态（通过/排除/未评估/待输入）带文字渲染')
+
+  // ---- 6. 详情深链：K 线 asOf = 机会 closeTime ----
+  let chartQuery = null
+  await page.route('**/api/market/candles**', async (route) => {
+    chartQuery = new URL(route.request().url()).searchParams
+    return route.fulfill({ json: { candles } })
+  })
+  await page.goto(baseUrl + '/opportunities?event=opp-live-1&lang=zh-CN')
+  await page.getByTestId('opportunity-detail').waitFor()
+  await page.locator('[data-testid=opportunity-detail] canvas').first().waitFor()
+  assert.equal(chartQuery.get('symbol'), 'BTCUSDT')
+  assert.equal(chartQuery.get('interval'), '5m')
+  assert.equal(chartQuery.get('asOf'), String(live.closeTime), 'chart asOf equals the opportunity closeTime')
+  await page.getByRole('button', { name: '返回' }).click()
+  await page.getByTestId('opportunity-detail').waitFor({ state: 'detached' })
+  record('详情', '深链详情 K 线 asOf=closeTime')
+
+  // ---- 5. WS 推送 → toast + 系统通知（同 id 去重至多一次） + 深链 ----
+  assert.equal(await page.evaluate(() => window.testNotifications.length), 0, 'initial catch-up stays silent')
+  socket.send(JSON.stringify({ type: 'opportunity', opportunity: wsEvent }))
+  socket.send(JSON.stringify({ type: 'opportunity', opportunity: wsEvent }))
+  const toast = page.locator('.toast').filter({ hasText: 'SOLUSDT · 交易机会' })
+  await toast.waitFor()
+  assert.equal(await toast.count(), 1, 'same id is deduplicated in toasts')
+  await page.waitForFunction(() => window.testNotifications.length === 1)
+  assert.equal(await page.evaluate(() => window.testNotifications[0].tag), 'opp-ws-1')
+  assert.match(await page.evaluate(() => window.testNotifications[0].body), /收盘确认/)
+  record('推送', 'WS 推送 → toast + 系统通知各一次（同 id 去重）')
+
+  await toast.getByRole('link', { name: '查看 K 线' }).click()
+  assert.match(page.url(), /event=opp-ws-1/, 'toast deep-links to ?event=<id>')
+  await page.getByTestId('opportunity-detail').waitFor()
+  await page.locator('[data-testid=opportunity-detail] canvas').first().waitFor()
+  await page.getByRole('button', { name: '返回' }).click()
+  await page.getByTestId('opportunity-detail').waitFor({ state: 'detached' })
+  record('深链', 'toast 深链打开机会详情弹层')
+
+
+  // ---- 7. 保本输入：100/180 通过、100/150 排除文案 ----
+  const liveCard = page.locator('[data-testid=opportunity-card]:not(.opp-card-expired)').filter({ hasText: 'BTCUSDT' }).filter({ hasText: '看 K 线' }).first()
+  const stakeInput = liveCard.locator('input[inputmode=decimal]').first()
+  const payoutInput = liveCard.locator('input[inputmode=decimal]').nth(1)
+  await stakeInput.fill('100')
+  await payoutInput.fill('180')
+  await page.getByText('= 55.6%').waitFor()
+  await page.locator('.opp-gate[data-gate=threshold][data-status=pass]').first().waitFor()
+  record('保本', '100/180 → 55.6% 通过')
+  await payoutInput.fill('150')
+  await page.getByText('超过 58%，再整齐也不做').waitFor()
+  await page.locator('.opp-gate[data-gate=threshold][data-status=fail]').first().waitFor()
+  record('保本', '100/150 → 超上限排除文案')
+
+  // ---- 8. 已下单 → 纪律计数 +1、档位锁定、动作消失、满额与停手横幅 ----
+  await payoutInput.fill('180')
+  const takeButton = liveCard.getByRole('button', { name: '已下单 Higher' })
+  try {
+    await takeButton.click({ timeout: 5000 })
+  } catch (error) {
+    throw new Error(`${error.message}\nCard: ${(await liveCard.innerText().catch(() => ''))}\nStream: ${(await page.getByTestId('opp-stream').innerText().catch(() => ''))}`)
+  }
+  try {
+    await page.getByTestId('opp-full-banner').waitFor({ timeout: 8000 })
+  } catch (error) {
+    throw new Error(`${error.message}\nBody: ${(await page.locator('body').innerText()).slice(0, 1500)}`)
+  }
+  record('纪律', '满额横幅出现（takenToday ≥ maxPerDay）')
+  await page.locator('.opp-banner-stop').waitFor()
+  record('纪律', '停手横幅出现（永续亏损停手样例）')
+  await page.getByTestId('event-discipline').getByText('今日 3/3').waitFor()
+  const lockedTier = page.locator('.opp-side-list li.locked').filter({ hasText: '10m 档 1' })
+  await lockedTier.waitFor()
+  await lockedTier.getByText('已下单 1').waitFor()
+  record('纪律', '事件合约纪律计数 +1，10m 档锁定')
+  await page.waitForFunction(() => {
+    const stream = document.querySelector('[data-testid=opp-stream]')
+    return stream !== null && !Array.from(stream.querySelectorAll('[data-testid=opportunity-card]'))
+      .some((c) => c.dataset.status === 'taken' ||
+        (c.textContent.includes('BTCUSDT') && c.textContent.includes('已下单 Higher')))
+  })
+  record('纪律', '已下单后动作消失、卡片移出可操作流')
+  await page.getByRole('tab', { name: /历史/ }).click()
+  await page.getByTestId('opp-history-table').getByText('taken', { exact: true }).waitFor()
+  await page.getByRole('tab', { name: /可操作/ }).click()
+
+  // ---- 9. 筛选三组生效（手册 × 状态 × 交易对） ----
+  await page.getByRole('button', { name: '事件合约' }).click()
+  await page.waitForFunction(() => document.querySelector('[data-testid=opp-stream]')?.querySelectorAll('.opp-card-perp').length === 0)
+  await page.getByRole('button', { name: '永续合约' }).click()
+  await page.waitForFunction(() => document.querySelector('[data-testid=opp-stream]')?.querySelectorAll('.opp-card-perp').length === 1)
+  await page.getByRole('button', { name: '全部', exact: true }).click()
+  await page.getByRole('button', { name: 'ETHUSDT', exact: true }).click()
+  await page.waitForFunction(() => {
+    const stream = document.querySelector('[data-testid=opp-stream]')
+    return stream !== null && stream.querySelectorAll('[data-testid=opportunity-card]').length === 1 &&
+      stream.textContent.includes('ETHUSDT')
+  })
+  await page.getByRole('button', { name: 'BTCUSDT', exact: true }).click()
+  await page.waitForFunction(() => {
+    const stream = document.querySelector('[data-testid=opp-stream]')
+    return stream !== null && stream.textContent.includes('BTCUSDT') && !stream.textContent.includes('ETHUSDT')
+  })
+  await page.getByRole('button', { name: 'BTCUSDT', exact: true }).click()
+  record('筛选', '手册/交易对筛选生效')
+
+  await page.getByRole('tab', { name: /已排除/ }).click()
+  await page.getByTestId('opp-rejected-list').getByText('方向一致').waitFor()
+  record('筛选', '已排除 tab 展示排除原因（闸门②）')
+  await page.getByRole('tab', { name: /可操作/ }).click()
+
+  // ---- 10. 空 / 错误态可达 ----
+  listMode = 'empty'
+  await page.getByRole('tab', { name: /历史/ }).click()
+  await page.getByRole('tab', { name: /可操作/ }).click()
+  await page.getByTestId('opp-empty').waitFor()
+  record('三态', '空态可达（含「查看今日已排除」）')
+  listMode = 'error'
+  await page.getByRole('tab', { name: /历史/ }).click()
+  await page.getByRole('tab', { name: /可操作/ }).click()
+  const errorPanel = page.getByTestId('opp-error')
+  await errorPanel.waitFor()
+  await errorPanel.getByText('错误编号 500').waitFor()
+  record('三态', '错误态可达（错误编号 + 最近评估时间）')
+  listMode = 'normal'
+  await errorPanel.getByRole('button', { name: '重新加载' }).click()
+  await page.getByTestId('opp-stream').locator('[data-testid=opportunity-card]').first().waitFor()
+  record('三态', '重试后恢复数据')
+
+  // ---- 11. 断线后 since 补拉 ----
+  await socket.close()
+  // catchupQueries 在 Node 侧，轮询等待重连补拉（带 since 游标）
+  const waitSince = async () => {
+    for (let i = 0; i < 120 && !catchupQueries.some((q) => q.get('since') !== null); i++) {
+      await page.waitForTimeout(250)
+    }
+  }
+  await waitSince()
+  const sinceQuery = catchupQueries.find((q) => q.get('since') !== null)
+  assert.ok(sinceQuery, 'catch-up request carries the since cursor')
+  assert.equal(Number(sinceQuery.get('since')), wsEvent.knownAt)
+  await page.waitForFunction(() => window.testNotifications.map((n) => n.tag).join(',') === 'opp-ws-1,opp-missed-1')
+  record('补拉', '断线重连后按 since 补拉并提醒漏掉的机会')
+
+  // ---- 12. 390 无横向溢出 ----
+  await page.setViewportSize({ width: 390, height: 820 })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'mobile 390 has no horizontal overflow')
+  await page.locator('.opp-mobile-btn').first().waitFor()
+  record('视口', '390 无横向溢出，底部大按钮可达')
+
+  // ---- 13. 手册抽屉：打开 / 腿阈值 201 失焦报错 / 保存成功提示 / Escape 关闭 ----
+  await page.getByRole('button', { name: '手册设置' }).click()
+  const drawer = page.locator('aside[aria-modal=true][aria-labelledby=pbd-title]')
+  await drawer.waitFor()
+  const legInput = page.locator('#pbd-leg')
+  await legInput.waitFor()
+  await legInput.fill('201')
+  await legInput.blur()
+  await drawer.getByText('腿阈值范围 50–200%').waitFor()
+  record('手册', '腿阈值 201 失焦报错（50–200%）')
+  await legInput.fill('150')
+  await legInput.blur()
+  await drawer.getByText('腿阈值范围 50–200%').waitFor({ state: 'detached' })
+  await drawer.getByRole('button', { name: '保存', exact: true }).click()
+  await drawer.getByText('已保存，从下一根 K 线收盘起生效').waitFor()
+  record('手册', '保存成功提示（下一根 K 线收盘起生效）')
+  await page.keyboard.press('Escape')
+  await drawer.waitFor({ state: 'detached' })
+  record('手册', 'Escape 关闭抽屉')
+
+  assert.deepEqual(errors, [], `no page errors: ${errors.join(' | ')}`)
+  const groups = [...new Set(checks.map((c) => c.group))]
+  console.log(`\nOpportunities browser checks passed: ${checks.length} assertions in ${groups.length} groups`)
+  for (const group of groups) {
+    console.log(`  ${group}: ${checks.filter((c) => c.group === group).length} 项通过`)
+  }
+} finally {
+  await browser?.close()
+  if (server) server.kill('SIGTERM')
+}

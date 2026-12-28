@@ -65,7 +65,7 @@ export function EventOpportunityCard({ opportunity, onChanged, onError, onOpenDe
     try {
       const body: Record<string, unknown> = { action }
       if (action === 'taken' && stake !== null && payout !== null) { body.stake = stake; body.totalPayout = payout }
-      const d = await api<{ opportunity: Opportunity }>(`${OPPORTUNITY_PATH}/${encodeURIComponent(opportunity.id)}/actions`, { method: 'POST', body: JSON.stringify(body) })
+      const d = await api<{ opportunity: Opportunity }>(`${OPPORTUNITY_PATH}/${encodeURIComponent(opportunity.id)}/actions`, { method: 'POST', body })
       onChanged(d.opportunity)
     } catch (e) {
       onError((e as { code?: number }).code ?? 500)
@@ -79,13 +79,13 @@ export function EventOpportunityCard({ opportunity, onChanged, onError, onOpenDe
       <header className="opp-card-head">
         <div>
           <strong>{t('opportunities:card.event')}·{opportunity.report.outcome?.horizon ?? ''}</strong>
-          <span className="opp-card-sub">{opportunity.symbol}·永续·{opportunity.interval}</span>
+          <span className="opp-card-sub">{opportunity.symbol}·{t('opportunities:card.perpHorizon')}·{opportunity.interval}</span>
         </div>
         <span className={`opp-side ${opportunity.report.outcome?.side === 'Higher' ? 'up' : 'down'}`}>{sideWord(t, opportunity.report.outcome?.side)}</span>
         {!locked && <Countdown expiresAt={opportunity.expiresAt} />}
       </header>
       <p className="opp-card-meta">
-        {t('opportunities:card.kindLabel', { interval: opportunity.interval, kind: opportunity.kind })} · {t('opportunities:card.closedAt', { time: fmtDateTime(opportunity.closeTime) })} · 标准·{EVENT_PLAYBOOK.swingK}
+        {t('opportunities:card.kindLabel', { interval: opportunity.interval, kind: opportunity.kind })} · {t('opportunities:card.closedAt', { time: fmtDateTime(opportunity.closeTime) })} · {t('opportunities:card.swingStandard', { k: EVENT_PLAYBOOK.swingK })}
       </p>
       {expired
         ? <div className="opp-gates opp-gates-expired" data-testid="gate-strip"><GateStrip report={opportunity.report} compact /></div>
@@ -145,7 +145,7 @@ export function PerpOpportunityCard({ opportunity, onChanged, onError, onOpenDet
     try {
       const body: Record<string, unknown> = { action }
       if (action === 'entry' && plan) { body.entryPrice = plan.entry; body.qty = plan.qty }
-      const d = await api<{ opportunity: Opportunity }>(`${OPPORTUNITY_PATH}/${encodeURIComponent(opportunity.id)}/actions`, { method: 'POST', body: JSON.stringify(body) })
+      const d = await api<{ opportunity: Opportunity }>(`${OPPORTUNITY_PATH}/${encodeURIComponent(opportunity.id)}/actions`, { method: 'POST', body })
       onChanged(d.opportunity)
     } catch (e) {
       onError((e as { code?: number }).code ?? 500)

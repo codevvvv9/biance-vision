@@ -79,7 +79,7 @@ export default function OpportunityDetail({ id, onClose }: { id: string; onClose
     try {
       const body: Record<string, unknown> = { action }
       if (action === 'taken') { body.stake = stake; body.totalPayout = payout }
-      await api(OPPORTUNITY_PATH + '/' + encodeURIComponent(id) + '/actions', { method: 'POST', body: JSON.stringify(body) })
+      await api(OPPORTUNITY_PATH + '/' + encodeURIComponent(id) + '/actions', { method: 'POST', body })
       close()
     } catch {
       /* 状态机 409 等错误：关闭弹层由列表刷新呈现 */

@@ -72,6 +72,7 @@
     "structure:db-check": "tsx --test scripts/structure-alerts-db-check.ts",
     "opportunities:db-check": "tsx --test scripts/opportunities-db-check.ts",
     "structure:ui-check": "node scripts/qa/structure-alerts-ui.mjs",
+    "opportunities:ui-check": "node scripts/qa/opportunities-ui.mjs",
     "mobile:check": "tsx --test scripts/qa/mobile-notify-check.mjs && node scripts/qa/mobile-ui.mjs && pnpm --filter biance-vision-web exec tsx tests/geo-mobile-check.ts"
   },
   "devDependencies": {

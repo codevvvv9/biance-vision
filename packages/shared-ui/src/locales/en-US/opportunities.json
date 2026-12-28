@@ -70,6 +70,7 @@
     "delivered": "Delivered: in-app · {{time}}",
     "mutedDailyLimit": "Daily limit reached: recorded only, no alert",
     "kindLabel": "{{interval}} {{kind}}",
+    "swingStandard": "Standard·{{k}}",
     "directionHigher": "Higher",
     "directionLower": "Lower",
     "long": "Long",
@@ -150,6 +151,8 @@
   },
   "eventPage": {
     "title": "Event contracts",
+    "marketUsdm": "USDT perpetual",
+    "marketSpot": "Spot",
     "symbol": "Symbol",
     "tiers": "Four tiers",
     "tierTrigger": "Trigger: {{source}}",

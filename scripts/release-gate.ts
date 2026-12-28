@@ -47,6 +47,7 @@ const steps: Step[] = [
   { name: '官网生产构建', cmd: 'pnpm build:website' },
   { name: '管理端受控浏览器回归', cmd: 'pnpm --dir web test:admin' },
   { name: '结构预警与长断线浏览器回归', cmd: 'pnpm structure:ui-check' },
+  { name: '交易机会浏览器验收', cmd: 'pnpm opportunities:ui-check' },
   { name: '移动通知与移动端回归', cmd: 'pnpm mobile:check' },
   { name: 'web 生产构建', cmd: 'pnpm --dir web build' },
 ]
