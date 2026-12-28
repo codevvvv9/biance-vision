@@ -34,6 +34,8 @@ jobs:
         # i18n 门禁：词典 zh/en 一致 + admin 页面 t()/text() 用到的 key 必须在词典
         # （v0.18.2 前队列页 18 个 key 漏录线上满屏回显 ui.colQueue 的事故锚点）
       - run: pnpm typecheck
+      - run: pnpm timer:check
+        # setInterval 禁用守卫：全项目周期任务一律 setTimeout 自调度（createTicker/useTicker）
       - run: pnpm brooks:causality
       - run: pnpm brooks:selftest
       - run: pnpm structure:check

@@ -19,6 +19,8 @@ const skipDb = process.env.GATE_SKIP_DB === '1'
 
 const steps: Step[] = [
   { name: 'typecheck（全仓）', cmd: 'pnpm typecheck' },
+  // T1（交易机会方案）：setInterval 禁用守卫，紧跟 typecheck 之后
+  { name: 'setInterval 禁用守卫（timer:check）', cmd: 'pnpm timer:check' },
   // P0-4：安全专项（Q 快赢+P0 来源/CSRF/requestId/错误契约；无 DB 依赖不随 GATE_SKIP_DB 跳过）
   { name: '安全专项门禁（security:gate-check）', cmd: 'pnpm security:gate-check' },
   { name: '结构引擎因果性（456 项）', cmd: 'pnpm brooks:causality' },
