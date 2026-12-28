@@ -9,6 +9,7 @@ import { useAi } from '../ai/AiContext'
 import { useResearchAccess } from '../membership/access'
 import { fmtPct, fmtPrice } from '../utils'
 import { currentLocale, websiteLocale } from '../i18n'
+import { useTicker } from '../hooks/useTicker'
 import LanguageSwitcher from './LanguageSwitcher'
 import NotificationButton from './NotificationButton'
 
@@ -117,10 +118,8 @@ export default function Header(): JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(id)
-  }, [])
+  // 顶栏时钟（每秒）：useTicker 自调度，卸载即 stop()
+  useTicker(() => setNow(new Date()), 1000)
 
   // 下拉菜单：点击外部 / Escape 关闭
   useEffect(() => {

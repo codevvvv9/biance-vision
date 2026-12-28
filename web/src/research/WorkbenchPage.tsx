@@ -7,6 +7,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useTranslation } from 'react-i18next'
 import type { EventQuote, Position, ResearchRun } from 'biance-vision-brooks'
 import { PRESET_CRYPTO_SYMBOLS, STOCK_SYMBOLS, isStockSymbol } from 'biance-vision-brooks'
+import { useTicker } from '../hooks/useTicker'
 
 /** 交易对候选（单一数据源派生：预置注册表，含证券标的） */
 const SYMBOL_SUGGESTIONS = [...PRESET_CRYPTO_SYMBOLS, ...STOCK_SYMBOLS]
@@ -212,9 +213,9 @@ function WorkbenchContent({ readOnly }: { readOnly: boolean }): JSX.Element {
   useEffect(() => {
     if (!toolsOpen) return
     void refreshTools()
-    const timer = setInterval(() => void refreshTools(), 30000)
-    return () => clearInterval(timer)
   }, [toolsOpen, refreshTools])
+  // 工具面板打开期间 30s 轮询：useTicker 自调度，关闭/卸载即 stop()
+  useTicker(() => void refreshTools(), 30000, { enabled: toolsOpen })
   useEffect(() => {
     if (!user || conv.busy || conv.cardBusy !== null) return
     let alive = true

@@ -69,6 +69,7 @@ import {
 import { assertChatAllowed, initChatUsage, recordChatMessage } from './chatPolicy.js'
 import { runSlashCommand, runToolLoop } from './aiTools.js'
 import { INTERVALS, SYMBOL_RE, isStockSymbol } from 'biance-vision-brooks'
+import { createTicker } from 'biance-vision-brooks'
 import { getProvider } from './market/providers/registry.js'
 import { readCandles } from './market/read.js'
 
@@ -231,7 +232,7 @@ stream.on((msg) => {
 })
 
 // 每秒向前端推送行情快照（订阅了 market 频道的客户端）
-setInterval(() => {
+const marketBroadcastTicker = createTicker(() => {
   if (clients.size === 0 || tickerCache.size === 0) return
   const ruleSymbols = getRules().filter((r) => r.enabled).map((r) => r.symbol)
   const tickers = topUsdtTickers(MARKET_LIMIT, ruleSymbols)
@@ -245,9 +246,10 @@ setInterval(() => {
     (s) => s.market,
   )
 }, 1000)
+marketBroadcastTicker.start()
 
 // 定期行情概览：低频（10 分钟）打一条市场全景，日志面板可直接看盘
-setInterval(() => {
+const marketOverviewTicker = createTicker(() => {
   if (tickerCache.size === 0) return
   const stats = marketStats()
   const byChange = [...topUsdtTickers(MARKET_LIMIT)].sort((a, b) => parseFloat(b.P) - parseFloat(a.P))
@@ -268,6 +270,7 @@ setInterval(() => {
     行情流: `${s.connected ? '已连接' : '断开'}（${s.streams} 个订阅 / 累计 ${s.messages} 条消息）`,
   }))
 }, 10 * 60 * 1000)
+marketOverviewTicker.start()
 
 // ---------------------------------------------------------------------------
 // Fastify
@@ -872,7 +875,7 @@ if (isDbAvailable()) {
 }
 
 // 前端连接心跳：30s 一次 ping，无 pong 则断开
-setInterval(() => {
+const wsHeartbeatTicker = createTicker(() => {
   for (const [ws, state] of clients) {
     if (ws.isAlive === false) {
       log.warn('ws', '客户端心跳超时，已断开', kv({
@@ -891,6 +894,13 @@ setInterval(() => {
     }
   }
 }, 30000)
+wsHeartbeatTicker.start()
+// 进程退出清理：三个自调度 ticker 停排（fastify onClose 链）
+app.addHook('onClose', async () => {
+  marketBroadcastTicker.stop()
+  marketOverviewTicker.stop()
+  wsHeartbeatTicker.stop()
+})
 
 app
   .listen({ port: PORT, host: HOST })

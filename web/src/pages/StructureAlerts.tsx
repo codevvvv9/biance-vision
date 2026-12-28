@@ -10,6 +10,7 @@ import {
 import type {
   StructureAlertEvent, StructureAlertInput, StructureAlertRule, StructureAlertSettings, StructureAlertSignal,
 } from 'biance-vision-brooks'
+import { createTicker } from 'biance-vision-brooks'
 import { api } from '../api'
 import NotificationButton from '../components/NotificationButton'
 import { useMarket } from '../market/MarketContext'
@@ -185,8 +186,10 @@ export default function StructureAlerts(): JSX.Element {
         .catch(() => { if (!abort.signal.aborted) setLoadError(true) })
     }
     refresh()
-    const timer = setInterval(refresh, 15_000)
-    return () => { abort.abort(); clearInterval(timer) }
+    // 可见页面 15s 轮询：createTicker 自调度，卸载/依赖变化即 stop()
+    const ticker = createTicker(refresh, 15_000)
+    ticker.start()
+    return () => { abort.abort(); ticker.stop() }
   }, [eventId, loadHistory, reloadRules, lastStructureAlert?.id])
 
   useEffect(() => {

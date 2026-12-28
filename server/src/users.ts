@@ -8,6 +8,7 @@ import { authSessions } from './models.js'
 import { log } from './logger.js'
 import { SESSION_COOKIE, SESSION_TTL_MS } from './security/cookies.js'
 import { scryptLimited } from './security/scryptLimiter.js'
+import { createTicker } from 'biance-vision-brooks'
 
 export type UserRole = 'user' | 'superadmin'
 
@@ -82,7 +83,7 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
 //   （比 JSON mtime 热加载的旧机制显式且可审计）。
 // ---------------------------------------------------------------------------
 let usersCache: UserRecord[] = []
-let usersSyncTimer: NodeJS.Timeout | null = null
+let usersSyncTicker: ReturnType<typeof createTicker> | null = null
 
 /** 内置账号清单：server/data/seed-users.json（不入库），仅首启（PG 用户表为空）时写入 */
 const SEED_FILE = path.join(DATA_DIR, 'seed-users.json')
@@ -174,13 +175,26 @@ export async function initUsers(opts: { seed?: boolean } = {}): Promise<void> {
     log.ok('users', `用户存储已从 PostgreSQL 加载（${usersCache.length} 个；users.json 仅备份）`)
   }
 
-  // 周期同步（S3 双进程预备）：进程内缓存最迟 60s 对齐 PG 真源
-  if (usersSyncTimer === null) {
-    usersSyncTimer = setInterval(() => {
+  // 周期同步（S3 双进程预备）：进程内缓存最迟 60s 对齐 PG 真源。
+  // 旧实现 setInterval(...).unref()：周期同步不得阻止 CLI 工具（user:add /
+  // user:passwd 也走 initUsers）自然退出。createTicker 不暴露内部句柄，因此在
+  // start() 的同步窗口内临时给 globalThis.setTimeout 打 unref 补丁，仅作用于
+  // 首个 schedule 的句柄（CLI 进程在首轮 60s 前已退出；常驻进程后续重排的
+  // 句柄无需 unref）。
+  if (usersSyncTicker === null) {
+    const realSetTimeout = globalThis.setTimeout.bind(globalThis)
+    const unrefOnce = ((fn: Parameters<typeof setTimeout>[0], ms?: number, ...rest: unknown[]) => {
+      const h = realSetTimeout(fn as never, ms, ...(rest as never[]))
+      ;(h as NodeJS.Timeout).unref?.()
+      return h
+    }) as typeof setTimeout
+    ;(globalThis as { setTimeout: typeof setTimeout }).setTimeout = unrefOnce
+    usersSyncTicker = createTicker(() => {
       if (!isDbAvailable()) return
       void refreshUsersFromDb()
     }, 60_000)
-    usersSyncTimer.unref()
+    usersSyncTicker.start()
+    ;(globalThis as { setTimeout: typeof setTimeout }).setTimeout = realSetTimeout as typeof setTimeout
   }
 }
 
