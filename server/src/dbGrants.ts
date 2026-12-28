@@ -8,6 +8,18 @@
  * 都有断言钉住。
  */
 
+/**
+ * user-api 可读、可追加、可更新（不可 DELETE）：交易机会五张表。
+ * 机会与排除记录是证据链，user-api 只做状态机转移（UPDATE），删除只属于 owner 角色。
+ */
+export const RW_NO_DELETE_TABLES = [
+  'opportunity_settings',
+  'opportunity_periods',
+  'opportunities',
+  'opportunity_actions',
+  'opportunity_deliveries',
+] as const
+
 /** user-api 可读写（用户域：预警/AI 聊天/研究/产品/认证审计） */
 export const RW_TABLES = [
   'alert_rules',
@@ -112,6 +124,8 @@ export async function syncDbUserRole(db: {
   await db.unsafe(`GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO ${DB_USER_ROLE};`)
   n += 1
   await db.unsafe(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ${RW_TABLES.join(', ')} TO ${DB_USER_ROLE};`)
+  n += 1
+  await db.unsafe(`GRANT SELECT, INSERT, UPDATE ON TABLE ${RW_NO_DELETE_TABLES.join(', ')} TO ${DB_USER_ROLE};`)
   n += 1
   await db.unsafe(`GRANT SELECT ON TABLE ${RO_TABLES.join(', ')} TO ${DB_USER_ROLE};`)
   n += 1
