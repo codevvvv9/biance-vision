@@ -10,12 +10,12 @@ const MAX_SEEN_IDS = 200
 export class AlertDeliveryTracker {
   private readonly key: string
   private readonly storage?: AlertDeliveryStorage
-  private readonly topic?: 'structure'
+  private readonly topic?: 'structure' | 'opportunity'
   private readonly seen = new Set<string>()
   private initialized = false
   private cursor: number | null = null
 
-  constructor(owner: string, storage?: AlertDeliveryStorage, topic?: 'structure') {
+  constructor(owner: string, storage?: AlertDeliveryStorage, topic?: 'structure' | 'opportunity') {
     this.topic = topic
     this.key = topic ? `bv.alert-delivery.v2.${topic}.${owner}` : `bv.alert-delivery.v1.${owner}`
     this.storage = storage ?? (typeof localStorage === 'undefined' ? undefined : localStorage)

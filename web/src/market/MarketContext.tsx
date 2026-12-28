@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
-import { STRUCTURE_ALERT_PATH, structureAlertEventPath } from 'biance-vision-brooks'
-import type { StructureAlertEvent } from 'biance-vision-brooks'
+import { STRUCTURE_ALERT_PATH, structureAlertEventPath, opportunityEventPath, OPPORTUNITY_PATH } from 'biance-vision-brooks'
+import type { StructureAlertEvent, Opportunity } from 'biance-vision-brooks'
 import { createTicker } from 'biance-vision-brooks'
 import { api } from '../api'
 import { formatStructureAlert } from './structureAlertLabels'
@@ -27,6 +27,7 @@ interface MarketContextValue {
   status: ConnStatus
   alertsHistory: AlertEntry[]
   lastStructureAlert: StructureAlertEvent | null
+  lastOpportunity: Opportunity | null
   toasts: ToastItem[]
   pushToast: (toast: ToastInput) => number
   dismissToast: (id: number) => void
@@ -44,7 +45,11 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
   const { t } = useTranslation('alerts')
   const delivery = useMemo(() => new AlertDeliveryTracker(user?.username ?? 'guest'), [user?.username])
   const structureDelivery = useMemo(() => new AlertDeliveryTracker(user?.username ?? 'guest', undefined, 'structure'), [user?.username])
+  // T12：机会推送同 id 去重（新 topic 'opportunity'，独立 storage key）
+  const opportunityDelivery = useMemo(() => new AlertDeliveryTracker(user?.username ?? 'guest', undefined, 'opportunity'), [user?.username])
   const [lastStructureAlert, setLastStructureAlert] = useState<StructureAlertEvent | null>(null)
+  const [lastOpportunity, setLastOpportunity] = useState<Opportunity | null>(null)
+  const opportunitySinceRef = useRef(0)
   const [tickers, setTickers] = useState<Record<string, Ticker>>({})
   const [order, setOrder] = useState<string[]>([])
   const [stats, setStats] = useState<MarketStats | null>(null)
@@ -101,6 +106,38 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
     return true
   }, [structureDelivery, pushToast, t])
 
+  const handleOpportunity = useCallback((event: Opportunity, playSound = true): boolean => {
+    if (!opportunityDelivery.accept({ id: event.id, triggeredAt: event.knownAt })) return false
+    setLastOpportunity(event)
+    opportunitySinceRef.current = Math.max(opportunitySinceRef.current, event.knownAt)
+    const href = opportunityEventPath(event.id)
+    const title = `${event.symbol} · ${t('opportunities:push.title', { defaultValue: '交易机会' })}`
+    const message = t('opportunities:push.body', {
+      defaultValue: '{{kind}} {{interval}} 收盘确认，四道闸门通过，下单窗口 2 分钟',
+      kind: event.kind,
+      interval: event.interval,
+    })
+    pushToast({ kind: 'alert', title, body: message, href })
+    if (playSound && soundRef.current && document.visibilityState === 'visible') beep()
+    sysNotify({ id: event.id, symbol: event.symbol, message }, { title, href })
+    return true
+  }, [opportunityDelivery, pushToast, t])
+
+  /** 断线补拉：按 since 游标拉 active 机会，tracker 去重后补提醒 */
+  const refreshOpportunityHistory = useCallback(async (): Promise<void> => {
+    if (!user?.username) return
+    try {
+      const query = new URLSearchParams({ status: 'active', limit: '100' })
+      if (opportunitySinceRef.current > 0) query.set('since', String(opportunitySinceRef.current))
+      const d = await api<{ opportunities: Opportunity[] }>(OPPORTUNITY_PATH + '?' + query)
+      let alerted = false
+      for (const event of d.opportunities) alerted = handleOpportunity(event, false) || alerted
+      if (alerted && soundRef.current && document.visibilityState === 'visible') beep()
+    } catch {
+      /* 补拉失败不阻塞实时行情与重连 */
+    }
+  }, [user?.username, handleOpportunity])
+
   const handleMessage = useCallback(
     (msg: ServerMessage): void => {
       if (msg.type === 'market') {
@@ -122,12 +159,14 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
         handleAlert(msg.alert)
       } else if (msg.type === 'structure_alert') {
         handleStructureAlert(msg.event)
+      } else if (msg.type === 'opportunity') {
+        handleOpportunity(msg.opportunity)
       } else if (msg.type === 'kline') {
         const cbs = klineSubs.current.get(`${msg.symbol}|${msg.interval}`)
         if (cbs) for (const cb of cbs) cb(msg.kline)
       }
     },
-    [handleAlert, handleStructureAlert],
+    [handleAlert, handleStructureAlert, handleOpportunity],
   )
 
   const refreshAlertHistory = useCallback(async (): Promise<void> => {
@@ -201,6 +240,7 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
         setStatus('connected')
         void refreshAlertHistory()
         void refreshStructureHistory()
+        void refreshOpportunityHistory()
         sendSub({ type: 'subscribe', channel: 'market' })
         for (const key of klineSubs.current.keys()) {
           const [symbol, interval] = key.split('|')
@@ -235,6 +275,7 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
       if (document.visibilityState === 'visible') {
         void refreshAlertHistory()
         void refreshStructureHistory()
+        void refreshOpportunityHistory()
       }
     }
     document.addEventListener('visibilitychange', onVisibility)
@@ -256,7 +297,7 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
         /* noop */
       }
     }
-  }, [handleMessage, refreshAlertHistory, handleStructureAlert, structureDelivery, user?.username])
+  }, [handleMessage, refreshAlertHistory, handleStructureAlert, refreshOpportunityHistory, structureDelivery, user?.username])
 
   /** 订阅某交易对某周期的实时 K 线推送，返回取消函数（引用计数，多组件共享连接） */
   const subscribeKline = useCallback((symbol: string, interval: string, cb: (k: KlineBar) => void): (() => void) => {
@@ -309,6 +350,7 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
       status,
       alertsHistory,
       lastStructureAlert,
+      lastOpportunity,
       toasts,
       pushToast,
       dismissToast,
@@ -318,7 +360,7 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
       upColor,
       toggleUpColor,
     }),
-    [tickers, order, stats, status, alertsHistory, lastStructureAlert, toasts, pushToast, dismissToast, subscribeKline, soundOn, toggleSound, upColor, toggleUpColor],
+    [tickers, order, stats, status, alertsHistory, lastStructureAlert, lastOpportunity, toasts, pushToast, dismissToast, subscribeKline, soundOn, toggleSound, upColor, toggleUpColor],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

@@ -1,0 +1,185 @@
+/* 交易机会页样式（T12/T13，docs/trading-opportunities-plan.md §2.3–§2.5）。
+   唯一颜色来源 tokens.css；不写死色值；数据值不做动画。 */
+
+.opp-page { max-width: 1440px; margin: 0 auto; }
+.opp-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3, 12px); margin-bottom: 12px; }
+.opp-header h1 { font-size: 20px; margin: 0; }
+.opp-status-line { margin: 4px 0 0; font-size: 12px; color: var(--text-2); font-family: var(--mono); }
+.opp-symbol-select { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-1); }
+.opp-symbol-select select, .opp-quote-form select {
+  height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2);
+  background: var(--bg-1); color: var(--text); font-size: 13px;
+}
+
+/* 筛选 */
+.opp-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.opp-filter-group { display: flex; flex-wrap: wrap; gap: 4px; }
+.opp-filters .chip {
+  height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--bg-1); color: var(--text-1); font-size: 12px; cursor: pointer;
+}
+.opp-filters .chip.active { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-soft); }
+
+/* 布局：左机会流 + 右 320 纪律栏 */
+.opp-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+
+/* 机会卡 */
+.opp-stream { display: flex; flex-direction: column; gap: 12px; }
+.opp-card {
+  background: var(--panel-bg); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 12px 14px; box-shadow: var(--shadow);
+}
+.opp-card-expired { border-style: dashed; opacity: 0.9; }
+.opp-card-head { display: flex; align-items: center; gap: 10px; }
+.opp-card-head strong { font-size: 14px; color: var(--text); }
+.opp-card-sub { margin-left: 8px; font-size: 12px; color: var(--text-2); font-family: var(--mono); }
+.opp-card-head .opp-side { margin-left: auto; }
+.opp-side { font-family: var(--mono); font-weight: 600; font-size: 13px; }
+.opp-side.up { color: var(--up); }
+.opp-side.down { color: var(--down); }
+.opp-card-meta { margin: 6px 0; font-size: 12px; color: var(--text-2); }
+
+/* 倒计时条：宽度随窗口耗尽缩短（CSS 变量比例，非数据动画） */
+.opp-countdown { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 14px; color: var(--amber); }
+.opp-countdown.still { color: var(--text-2); }
+.opp-countdown-bar { width: 64px; height: 6px; border-radius: 3px; background: var(--bg-3); position: relative; overflow: hidden; }
+.opp-countdown-bar::after { content: ''; position: absolute; inset: 0; background: var(--amber); transform: scaleX(var(--opp-countdown-ratio, 1)); transform-origin: left; }
+
+/* 四道闸门条 */
+.opp-gates { display: grid; grid-template-columns: 0.95fr 0.95fr 0.95fr 1.25fr; gap: 8px; margin: 8px 0; }
+.opp-gate { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-2); border: 1px solid var(--line); min-height: 64px; }
+.opp-gate-top { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-1); }
+.opp-gate-top .st { margin-left: auto; font-family: var(--mono); font-size: 11px; font-weight: 600; }
+.opp-gate-num { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--bg-3); font-family: var(--mono); font-size: 11px; color: var(--text-1); flex: none; }
+.opp-gate-detail { margin-top: 4px; font-size: 11px; color: var(--text-2); line-height: 1.5; }
+.opp-gate.pass { border-color: var(--line); }
+.opp-gate.pass .st, .opp-gate.pass .opp-gate-num { color: var(--up); }
+.opp-gate.fail { border-color: var(--down); }
+.opp-gate.fail .st, .opp-gate.fail .opp-gate-num, .opp-gate.fail .opp-gate-detail { color: var(--down); }
+.opp-gate.wait { border-color: var(--amber); }
+.opp-gate.wait .st, .opp-gate.wait .opp-gate-num { color: var(--amber); }
+.opp-gate.skip .st, .opp-gate.skip .opp-gate-detail { color: var(--text-3); }
+.opp-gate-input { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.opp-gate-input input { width: 52px; height: 26px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--text); font-family: var(--mono); font-size: 12px; text-align: right; }
+.opp-gate-result { font-family: var(--mono); font-weight: 600; color: var(--text-1); margin-left: 4px; }
+.opp-gate-warn { display: block; font-size: 11px; color: var(--down); margin-top: 2px; }
+.opp-gates-expired { opacity: 0.85; }
+
+/* 卡片底部动作 */
+.opp-card-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.opp-card-disc { font-size: 12px; color: var(--text-2); font-family: var(--mono); }
+.opp-muted-note { font-style: normal; color: var(--amber); margin-left: 6px; font-size: 11px; }
+.opp-card-actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.opp-card-taken { font-size: 12px; color: var(--text-1); }
+.opp-card-delivered { margin: 6px 0 0; font-size: 11px; color: var(--text-3); }
+.opp-card-disclaimer { margin: 6px 0 0; font-size: 11px; color: var(--text-3); }
+
+/* 永续卡：左检查 + 右计划表 / R 阶梯 */
+.opp-perp-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 8px 0; }
+.opp-checks { list-style: none; margin: 0; padding: 0; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+.opp-checks li.ok { color: var(--up); }
+.opp-checks li.ng { color: var(--down); }
+.opp-plan-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.opp-plan-table th { text-align: left; color: var(--text-2); font-weight: 500; padding: 3px 6px 3px 0; }
+.opp-plan-table td { color: var(--text-1); font-family: var(--mono); padding: 3px 0; }
+.opp-r-ladder { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+.opp-r-step { padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-2); font-family: var(--mono); font-size: 11px; color: var(--text-2); }
+.opp-r-step.gain { color: var(--up); }
+.opp-r-step.risk { color: var(--down); }
+.opp-r-step.now { border-color: var(--cyan); color: var(--cyan); }
+.opp-reminders { list-style: none; margin: 8px 0; padding: 0; font-size: 12px; color: var(--text-1); display: flex; flex-direction: column; gap: 4px; }
+
+/* 右栏 */
+.opp-sidebar { display: flex; flex-direction: column; gap: 12px; }
+.opp-side-panel { background: var(--panel-bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.opp-side-panel h2 { font-size: 13px; margin: 0 0 8px; color: var(--text-1); }
+.opp-side-list { list-style: none; margin: 0 0 8px; padding: 0; font-size: 12px; color: var(--text-2); display: flex; flex-direction: column; gap: 3px; }
+.opp-side-list li.locked { color: var(--text-1); }
+.opp-lock { margin-left: 6px; color: var(--amber); font-size: 11px; }
+.opp-slots { display: flex; gap: 4px; margin-bottom: 8px; }
+.opp-slot { width: 18px; height: 10px; border-radius: 3px; background: var(--bg-3); border: 1px solid var(--line); }
+.opp-slot.filled { background: var(--cyan); border-color: var(--cyan); }
+.opp-banner { margin: 0 0 8px; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--amber); background: var(--bg-2); color: var(--amber); font-size: 12px; }
+.opp-banner-stop { border-color: var(--down); color: var(--down); }
+
+/* 状态覆盖 */
+.opp-skeleton-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-1); padding: 12px; margin-bottom: 10px; }
+.sk { background: var(--bg-3); border-radius: 6px; }
+.sk-line { height: 12px; margin-bottom: 8px; }
+.sk-line.w40 { width: 40%; }
+.sk-line.w60 { width: 60%; }
+.sk-block { height: 64px; }
+.opp-empty, .opp-error { border: 1px dashed var(--line-2); border-radius: var(--radius); padding: 24px; text-align: center; background: var(--bg-1); }
+.opp-empty-title { font-size: 15px; color: var(--text); margin: 0 0 6px; }
+
+/* 已排除 / 历史 */
+.opp-rejected-list, .opp-history-table { width: 100%; font-size: 12px; color: var(--text-1); }
+.opp-rejected-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.opp-reject-reason { color: var(--down); }
+.opp-history-table { border-collapse: collapse; }
+.opp-history-table th, .opp-history-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.opp-history-table th { color: var(--text-2); font-weight: 500; }
+
+/* 详情弹层（桌面 960 两栏 / 手机全屏层） */
+.opp-detail-overlay { position: fixed; inset: 0; background: rgba(4, 8, 16, 0.62); display: flex; align-items: flex-start; justify-content: center; padding: 32px 16px; z-index: 60; overflow: auto; }
+.opp-detail { width: min(960px, 100%); background: var(--panel-bg); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
+.opp-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.opp-detail-head h2 { font-size: 15px; margin: 0; }
+.opp-detail-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; }
+.opp-detail h3 { font-size: 13px; color: var(--text-1); margin: 10px 0 6px; }
+.opp-detail-chart { margin-top: 8px; }
+.opp-detail-facts { margin: 0; font-size: 12px; }
+.opp-detail-facts div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.opp-detail-facts dt { color: var(--text-2); }
+.opp-detail-facts dd { margin: 0; color: var(--text-1); font-family: var(--mono); }
+.opp-timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); font-size: 12px; color: var(--text-1); display: flex; flex-direction: column; gap: 5px; }
+.opp-amount-inputs { display: flex; gap: 10px; flex-wrap: wrap; }
+.opp-amount-inputs label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-1); }
+.opp-amount-inputs input { width: 110px; height: 30px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--text); font-family: var(--mono); }
+.opp-amount-inputs input[aria-invalid='true'] { border-color: var(--down); }
+.req { color: var(--down); }
+.opp-detail-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+
+/* 事件合约页：四档梯子 */
+.opp-ladder { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+.opp-tier { background: var(--panel-bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; min-height: 180px; }
+.opp-tier.candidate { border-color: var(--line-2); }
+.opp-tier header { display: flex; align-items: center; justify-content: space-between; }
+.opp-tier header strong { font-size: 14px; }
+.opp-tier-state { font-size: 11px; font-family: var(--mono); color: var(--text-2); }
+.opp-tier-state.up { color: var(--up); }
+.opp-tier-trigger { font-size: 11px; margin: 4px 0; }
+.opp-tier-body { font-size: 12px; color: var(--text-1); display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.opp-tier-taken { margin-top: auto; font-size: 11px; color: var(--text-2); }
+.opp-quote-form { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-1); }
+.opp-quote-form label { display: flex; flex-direction: column; gap: 3px; }
+.opp-quote-form input { height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--text); font-family: var(--mono); }
+.opp-mapping, .opp-today { margin: 16px 0; }
+
+/* 手机底部大按钮 */
+.opp-mobile-actions { display: none; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .opp-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .opp-gates { grid-template-columns: 1fr 1fr; }
+  .opp-perp-body { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .opp-layout { grid-template-columns: minmax(0, 1fr); }
+  .opp-gates { grid-template-columns: minmax(0, 1fr); }
+  .opp-ladder { grid-template-columns: minmax(0, 1fr); } /* 手机四档纵向 */
+  .opp-detail-overlay { padding: 0; align-items: stretch; }
+  .opp-detail { width: 100%; min-height: 100%; border-radius: 0; }
+  .opp-detail-body { grid-template-columns: minmax(0, 1fr); }
+  .opp-mobile-actions {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    gap: 8px; padding: 10px 12px; background: var(--bg-1); border-top: 1px solid var(--line);
+  }
+  .opp-mobile-btn { flex: 1; min-height: 44px; border-radius: var(--radius-sm); border: 1px solid var(--cyan); background: var(--cyan); color: var(--on-accent); font-size: 14px; font-weight: 600; }
+  .opp-mobile-btn.secondary { background: var(--bg-2); color: var(--text-1); border-color: var(--line-2); }
+  .opp-page { padding-bottom: 72px; }
+}
