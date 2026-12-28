@@ -11,6 +11,7 @@ import { useAuth } from '../auth/AuthContext'
 import AuthFx from '../components/AuthFx'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import Magnet from '../components/fx/Magnet'
+import SplitText from '../components/fx/SplitText'
 import { pendingAuthReturnTo as authReturnTo, rememberAuthReturn, clearAuthReturn, researchUiMode } from '../research/uiMode'
 
 /** 登录页：左 56% 深色品牌面 + 右 44% 浅色表单（T17 双栏改版，样式见 styles/auth-split.css） */
@@ -76,9 +77,13 @@ export default function LoginPage(): JSX.Element {
           <circle cx="470" cy="420" r="310" fill="none" stroke="var(--bv-cyan)" opacity="0.22" strokeWidth="1" />
         </svg>
         <div className="auth-brand-inner">
-          <img className="auth-brand-mark" src={duckMark} alt="" width="88" height="88" />
+          <span className="auth-brand-mark-wrap">
+            <img className="auth-brand-mark" src={duckMark} alt="" width="88" height="88" />
+          </span>
           <p className="auth-brand-eyebrow">{t('login.brandEyebrow')}</p>
-          <h1 className="auth-brand-title">{t('login.brandTitle')}</h1>
+          <h1 className="auth-brand-title">
+            <SplitText text={t('login.brandTitle')} delay={0.14} gradient={['#f5cc58', '#f4e3a7']} />
+          </h1>
           <p className="auth-brand-promise">{t('login.brandPromise')}</p>
           <dl className="auth-brand-facts">
             <div><dt>16</dt><dd>{t('login.factSignals')}</dd></div>
