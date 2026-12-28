@@ -10,6 +10,7 @@ import { OpportunityCard } from './components/OpportunityCard'
 import { DisciplinePanel } from './components/DisciplinePanel'
 import { OppSkeleton, OppEmpty, OppError, OppFullBanner } from './components/StatePanels'
 import { fmtDateTime } from '../utils'
+import PlaybookDrawer from './PlaybookDrawer'
 import './opportunities.css'
 
 const PLAYBOOK_LIST: { id: PlaybookId | 'all'; labelKey: string }[] = [
@@ -25,6 +26,7 @@ export default function OpportunitiesPage(): JSX.Element {
   const [filters, setFilters] = useState<OpportunityFilters>({ playbook: 'all', statusTab: 'actionable', symbol: null })
   const state = useOpportunities(filters)
   const [actionError, setActionError] = useState<number | null>(null)
+  const [drawerOpen, setDrawerOpen] = useState(false)
 
   const eventId = searchParams.get('event')
   const eventPlaybook = PLAYBOOKS['event-contract']
@@ -59,11 +61,12 @@ export default function OpportunitiesPage(): JSX.Element {
             ● {t('opportunities:statusLine', { playbooks: 2, symbols: symbols.length || '—', time: dataAt })}
           </p>
         </div>
-        {/* T14（并行 lane）接入：PlaybookDrawer 由手册设置按钮打开；此处先占位 */}
-        <button type="button" className="btn btn-ghost" onClick={() => {/* TODO: T14 PlaybookDrawer 打开手册抽屉 */}}>
+        <button type="button" className="btn btn-ghost" onClick={() => setDrawerOpen(true)}>
           {t('opportunities:manualSettings')}
         </button>
       </header>
+
+      {drawerOpen && <PlaybookDrawer open onClose={() => setDrawerOpen(false)} />}
 
       {full && <OppFullBanner max={eventDiscipline?.maxPerDay ?? 3} />}
 
