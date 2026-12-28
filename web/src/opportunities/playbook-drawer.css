@@ -1,0 +1,327 @@
+/* T14 交易手册抽屉（PlaybookDrawer）：全部走 tokens.css 变量，不写死色值。
+   布局对齐效果图：右侧 520px 抽屉 + 遮罩，分区按手册段落。 */
+
+.pbd-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: color-mix(in srgb, var(--bg-0) 62%, transparent);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.pbd {
+  width: min(520px, 100vw);
+  height: 100dvh;
+  background: var(--bg-1);
+  border-left: 1px solid var(--line-2);
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow);
+  outline: none;
+}
+
+.pbd-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 24px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pbd-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pbd-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.pbd-close {
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1;
+  padding: 6px;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.pbd-close:hover {
+  color: var(--text);
+  background: var(--bg-2);
+}
+
+.pbd-close:focus-visible,
+.pbd-tab:focus-visible,
+.pbd-chip:focus-visible,
+.pbd-input:focus-visible,
+.pbd-check input:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 1px;
+}
+
+.pbd-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 14px 24px 0;
+}
+
+.pbd-tab {
+  flex: 1;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-family: var(--sans);
+  color: var(--text-1);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.pbd-tab[aria-selected='true'] {
+  background: var(--cyan-soft);
+  border-color: var(--cyan);
+  color: var(--cyan);
+  font-weight: 600;
+}
+
+.pbd-body {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 24px 24px;
+}
+
+.pbd-loading {
+  color: var(--text-2);
+  font-size: 13px;
+  padding: 20px 0;
+}
+
+.pbd-sect {
+  padding: 16px 0 4px;
+}
+
+.pbd-sect + .pbd-sect {
+  border-top: 1px solid var(--line);
+}
+
+.pbd-sect h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+
+.pbd-note {
+  margin: -4px 0 10px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.pbd-rows {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pbd-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--text-1);
+}
+
+.pbd-row > span:first-child {
+  flex: none;
+}
+
+.pbd-row > span:last-child {
+  text-align: right;
+  min-width: 0;
+}
+
+.pbd-mono {
+  font-family: var(--mono);
+  color: var(--text-1);
+}
+
+.pbd-value {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.pbd-value.is-on {
+  color: var(--up);
+}
+
+.pbd-value.is-fixed {
+  color: var(--cyan);
+}
+
+.pbd-value.is-muted {
+  color: var(--text-3);
+}
+
+.pbd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 4px 0 14px;
+}
+
+.pbd-label {
+  font-size: 12.5px;
+  color: var(--text-1);
+}
+
+.pbd-req {
+  color: var(--down);
+  margin-left: 3px;
+}
+
+.pbd-input {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: var(--mono);
+  color: var(--text);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+}
+
+.pbd-input.is-invalid {
+  border-color: var(--down);
+}
+
+.pbd-hint {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.pbd-err {
+  font-size: 12px;
+  color: var(--down);
+}
+
+.pbd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-radius: var(--radius-sm);
+}
+
+.pbd-chip {
+  padding: 5px 12px;
+  font-size: 12px;
+  font-family: var(--mono);
+  color: var(--text-2);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.pbd-chip.is-on {
+  color: var(--cyan);
+  border-color: color-mix(in srgb, var(--cyan) 45%, transparent);
+  background: color-mix(in srgb, var(--cyan) 10%, transparent);
+}
+
+.pbd-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.pbd-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-1);
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+.pbd-check input {
+  accent-color: var(--cyan);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.pbd-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-1);
+}
+
+.pbd-status {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pbd-status p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.pbd-summary {
+  color: var(--down);
+}
+
+.pbd-notice {
+  color: var(--up);
+}
+
+.pbd-actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+@media (max-width: 480px) {
+  .pbd-head,
+  .pbd-body,
+  .pbd-foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .pbd-grid2 {
+    grid-template-columns: 1fr;
+  }
+
+  .pbd-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pbd-actions {
+    justify-content: flex-end;
+  }
+}
