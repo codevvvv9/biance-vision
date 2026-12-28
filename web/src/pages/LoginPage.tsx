@@ -4,6 +4,7 @@ import '@biance/brand/tokens.css'
 import '../styles/auth-split.css'
 import { useEffect, useState, type FocusEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { apiErrorMessage, websiteLocale as websiteLocaleOf } from '@biance/shared-ui'
 import { useAuth } from '../auth/AuthContext'
@@ -29,6 +30,7 @@ export default function LoginPage(): JSX.Element {
   // 失焦校验：离开输入框即提示，不等到提交
   const [fieldError, setFieldError] = useState<{ username?: string; password?: string }>({})
   const [agreed, setAgreed] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   const validateField = (name: 'username' | 'password', value: string): string | undefined =>
     (name === 'username' ? value.trim() : value) === '' ? t(`login.${name}Required`) : undefined
@@ -115,16 +117,26 @@ export default function LoginPage(): JSX.Element {
           </label>
           <label className="auth-field">
             <span>{t('login.password')}<i className="auth-required" aria-hidden="true">*</i></span>
-            <input
-              autoComplete="current-password"
-              aria-required="true"
-              aria-invalid={fieldError.password ? true : undefined}
-              placeholder={t('login.passwordPlaceholder')}
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onBlur={blurField('password')}
-            />
+            <span className="auth-password-box">
+              <input
+                autoComplete="current-password"
+                aria-required="true"
+                aria-invalid={fieldError.password ? true : undefined}
+                placeholder={t('login.passwordPlaceholder')}
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onBlur={blurField('password')}
+              />
+              <button
+                type="button"
+                className="auth-password-toggle"
+                aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
+                onClick={() => setShowPassword((v) => !v)}
+              >
+                {showPassword ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+              </button>
+            </span>
             {fieldError.password && <em className="auth-field-error">{fieldError.password}</em>}
             <span className="auth-field-hint">{t('login.passwordHint')}</span>
           </label>
