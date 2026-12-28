@@ -93,6 +93,7 @@ import { allowedOrigins } from './security/cors.js'
 const clientIp = clientIpOf
 import { registerAiAccessGuard } from './aiAccess.js'
 import { registerMarketRoutes } from './market/routes.js'
+import { registerOpportunityRoutes } from './opportunities/routes.js'
 import { registerStructureAlertRoutes } from './structureAlerts/routes.js'
 import { listenForStructureAlerts } from './structureAlerts/live.js'
 import { findAlertOwner } from './structureAlerts/store.js'
@@ -706,6 +707,7 @@ app.delete('/api/ai/memories', async (req) => {
 // ---- 行情数据基础（/api/market/*，只读；采集在 worker 进程，本进程仅入队） ----
 registerMarketRoutes(app, { requireSession })
 registerStructureAlertRoutes(app, requireSession)
+registerOpportunityRoutes(app, requireSession)
 
 // W3-S3：知识库路由与 multipart 上传已物理迁入 admin-api；
 // user-api 不注册任何 /api/admin/*（含 /api/admin/ai/*）——路由物理不存在，非门禁拦截。
