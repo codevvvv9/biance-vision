@@ -6,7 +6,11 @@
     "overview": "大盘总览",
     "alerts": "预警中心",
     "priceAction": "价格行为",
-    "research": "研究终端"
+    "research": "研究终端",
+    "structureAlerts": "结构预警",
+    "eventContracts": "事件合约",
+    "opportunities": "交易机会",
+    "website": "官网"
   },
   "status": {
     "connected": "实时连接",

@@ -10,25 +10,9 @@ import { useResearchAccess } from '../membership/access'
 import { fmtPct, fmtPrice } from '../utils'
 import { currentLocale, websiteLocale } from '../i18n'
 import { useTicker } from '../hooks/useTicker'
+import { NAV_ITEMS, mainNavItems, type NavItem } from '../nav/registry'
 import LanguageSwitcher from './LanguageSwitcher'
 import NotificationButton from './NotificationButton'
-
-interface Tab {
-  to: string
-  labelKey: string
-  end?: boolean
-  /** 声明式可见性谓词（OCP：按属性控显的 tab 注册自己的谓词，渲染逻辑通用）；
-   * 不注册（缺省）对所有登录用户可见。返回 false 时数据未到也不渲染（先隐藏后出现）。 */
-  visible?: (researchAccess: { allowed: boolean }) => boolean
-}
-
-const TABS: Tab[] = [
-  { to: '/dashboard', labelKey: 'nav.overview', end: true },
-  { to: '/alerts', labelKey: 'nav.alerts' },
-  { to: '/brooks', labelKey: 'nav.priceAction' },
-  // 研究终端为会员能力（docs/specs/membership.md）：仅当前有效套餐 research 特性可用时显示入口
-  { to: '/research', labelKey: 'nav.research', visible: (a) => a.allowed },
-]
 
 const QUICK = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT']
 
@@ -97,6 +81,15 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   offline: 'status.offline',
 }
 
+function ResearchIcon(): JSX.Element {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="11" cy="11" r="6" />
+      <path d="m20 20-4.8-4.8" />
+    </svg>
+  )
+}
+
 function LogoutIcon(): JSX.Element {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -151,12 +144,18 @@ export default function Header(): JSX.Element {
       </div>
 
       <nav className="nav">
-        {TABS.filter((tab) => !tab.visible || tab.visible(researchAccess)).map((tab) => (
-          <NavLink key={tab.to} to={tab.to} end={tab.end} className={({ isActive }) => (isActive ? 'on' : '')}>
-            {t(tab.labelKey)}
-          </NavLink>
-        ))}
-        <a href={`/${websiteLocale()}`}>{t('research:wb.websiteLink')}</a>
+        {/* 主导航单一数据源：web/src/nav/registry.ts（手机顶栏同源） */}
+        {mainNavItems(researchAccess).map((item: NavItem) =>
+          item.external ? (
+            <a key={item.id} href={`/${websiteLocale()}`}>
+              {t(item.labelKey)}
+            </a>
+          ) : (
+            <NavLink key={item.id} to={item.to} end={item.id === 'dashboard'} className={({ isActive }) => (isActive ? 'on' : '')}>
+              {t(item.labelKey)}
+            </NavLink>
+          ),
+        )}
       </nav>
 
       <div className="header-right">
@@ -208,6 +207,21 @@ export default function Header(): JSX.Element {
             </button>
             {menuOpen && (
               <div className="user-menu-panel" role="menu">
+                {/* 研究终端不在主导航（终端导航决策），入口收敛到用户菜单；会员能力，未开通不显示 */}
+                {NAV_ITEMS.filter((item) => item.id === 'research' && item.visible!(researchAccess)).map((item) => (
+                  <button
+                    key={item.id}
+                    className="menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      navigate(item.to)
+                    }}
+                  >
+                    <ResearchIcon />
+                    <span>{t(item.labelKey)}</span>
+                  </button>
+                ))}
                 {/* 管理入口已随 admin 域名隔离全部移入 admin.duckstrat.com 独立域名（主域名 /admin 双层 404） */}
                 {ai.status.configured && (
                   <button

@@ -14,6 +14,7 @@ const SYMBOL_SUGGESTIONS = [...PRESET_CRYPTO_SYMBOLS, ...STOCK_SYMBOLS]
 import { api } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { Logo } from '../components/Header'
+import { mainNavItems } from '../nav/registry'
 import MiniMarkdown from '../components/MiniMarkdown'
 import NotificationButton from '../components/NotificationButton'
 import CitationBadges from './CitationBadges'
@@ -362,7 +363,12 @@ function WorkbenchContent({ readOnly }: { readOnly: boolean }): JSX.Element {
               onClick={() => { setNavOpen(false); nearBottom.current = true; updateUrl({ conversation: c.id, run: null }) }}>{c.title || t('research:wb.untitled')}</button></div>)}
         </>}
       </div>
-      <div className="wb-sidebar-foot"><nav aria-label={t('research:wb.otherWorkbench')}><Link to="/dashboard">◫ <span>{t('research:wb.markets')}</span></Link><a href={`/${websiteLocale}`}>↗ <span>{t('research:wb.websiteLink')}</span></a><Link to="/brooks">⌁ <span>{t('research:wb.priceAction')}</span></Link>{user && <Link to={`/alerts?tab=structure&symbol=${encodeURIComponent(symbol)}&marketType=${context.marketType}&interval=${RESEARCH_CHART_INTERVAL[horizon]}`} aria-label={t('alerts:structure.title')}>◉ <span>{t('alerts:structure.title')}</span></Link>}</nav>
+      <div className="wb-sidebar-foot"><nav aria-label={t('research:wb.otherWorkbench')}>{mainNavItems().map((item) => {
+        const glyph: Record<string, string> = { dashboard: '◫', priceAction: '⌁', alerts: '◉', eventContracts: '⌾', opportunities: '✦', website: '↗' }
+        // 结构预警入口保留动态 symbol/marketType/interval（断言依赖 interval 参数）
+        const to = item.id === 'alerts' && user ? `/alerts?tab=structure&symbol=${encodeURIComponent(symbol)}&marketType=${context.marketType}&interval=${RESEARCH_CHART_INTERVAL[horizon]}` : item.to
+        return item.external ? <a key={item.id} href={`/${websiteLocale}`}>{glyph[item.id] ?? '·'} <span>{t(item.labelKey)}</span></a> : <Link key={item.id} to={to} aria-label={item.id === 'alerts' ? t('alerts:structure.title') : undefined}>{glyph[item.id] ?? '·'} <span>{t(item.labelKey)}</span></Link>
+      })}</nav>
         <div className="wb-account">{user ? <><span className="wb-avatar">{user.username.slice(0, 1).toUpperCase()}</span><span className="wb-account-name">{user.username}</span><button onClick={() => void logout()} aria-label={t('research:wb.logoutAria')}>{t('research:wb.logout')}</button></> : <button className="wb-login" onClick={login}><span className="wb-avatar">↗</span><span>{t('research:wb.login')}</span></button>}</div>
       </div>
     </aside>

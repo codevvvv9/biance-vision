@@ -6,7 +6,11 @@
     "overview": "Market Overview",
     "alerts": "Alerts",
     "priceAction": "Price Action",
-    "research": "Research Terminal"
+    "research": "Research Terminal",
+    "structureAlerts": "Structure Alerts",
+    "eventContracts": "Event Contracts",
+    "opportunities": "Opportunities",
+    "website": "Website"
   },
   "status": {
     "connected": "Live",
