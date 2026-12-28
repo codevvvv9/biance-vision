@@ -50,3 +50,5 @@ export * from './market.js'
 export * from './instruments.js'
 export * from './contract/index.js'
 export * from './polling.js'
+// ── 周期任务基元：全项目禁 setInterval，一律 setTimeout 自调度（方案 §3.7） ──
+export { createTicker } from './timer.js'

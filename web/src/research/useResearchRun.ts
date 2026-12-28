@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import i18n from '../i18n'
 import { api } from '../api'
 import type { ResearchResult, ResearchRun, RunStepInfo } from 'biance-vision-brooks'
+import { createTicker } from 'biance-vision-brooks'
 
 export type SseConnState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed'
 
@@ -269,10 +270,8 @@ export function useResearchRun(opts: UseResearchRunOptions = {}): ResearchRunTra
     if (!activeRun || ['published', 'failed', 'cancelled'].includes(activeRun.status)) return
     const id = activeRun.id
     const gen = genRef.current
-    let polling = false
-    const timer = setInterval(() => {
-      if (polling) return
-      polling = true
+    // createTicker 串行自调度（跑完一轮才排下一次，慢请求不会重叠——等价旧 polling 守卫）
+    const ticker = createTicker(async () => {
       void api<{ run: ResearchRun; steps: RunStepInfo[] }>(`/research/runs/${id}`)
         .then(async d => {
           if (gen !== genRef.current) return
@@ -285,9 +284,9 @@ export function useResearchRun(opts: UseResearchRunOptions = {}): ResearchRunTra
           }
         })
         .catch((e: Error) => { if (gen === genRef.current) setSseError(i18n.t("research:run.syncFailed", { msg: e.message })) })
-        .finally(() => { polling = false })
     }, 5000)
-    return () => clearInterval(timer)
+    ticker.start()
+    return () => ticker.stop()
   }, [activeRun?.id, activeRun?.status])
 
   useEffect(() => () => { ++genRef.current; esRef.current?.close() }, [])

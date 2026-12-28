@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
 import { STRUCTURE_ALERT_PATH, structureAlertEventPath } from 'biance-vision-brooks'
 import type { StructureAlertEvent } from 'biance-vision-brooks'
+import { createTicker } from 'biance-vision-brooks'
 import { api } from '../api'
 import { formatStructureAlert } from './structureAlertLabels'
 import { useAuth } from '../auth/AuthContext'
@@ -237,15 +238,17 @@ export function MarketProvider({ children }: { children: ReactNode }): JSX.Eleme
       }
     }
     document.addEventListener('visibilitychange', onVisibility)
-    const catchupTimer = setInterval(() => {
+    // 可见时拉平结构历史：createTicker 自调度（旧 setInterval 行为等价），卸载 stop()
+    const catchupTicker = createTicker(() => {
       if (document.visibilityState === 'visible') void refreshStructureHistory()
     }, 30_000)
+    catchupTicker.start()
 
     return () => {
       alive = false
       abort.abort()
       clearTimeout(timer)
-      clearInterval(catchupTimer)
+      catchupTicker.stop()
       document.removeEventListener('visibilitychange', onVisibility)
       try {
         ws?.close()

@@ -12,6 +12,7 @@
  * - 跨账号/登出：丢旧主体队列（调用方在登出回调调 resetSubject）。
  */
 import { ApiError } from '../api'
+import { createTicker } from 'biance-vision-brooks'
 
 interface QueuedEvent {
   eventId: string
@@ -39,7 +40,7 @@ let csrfExpiresAt = 0
 let queue: QueuedEvent[] = []
 let queueBytes = 0
 let droppedClientSide = 0
-let flushTimer: ReturnType<typeof setInterval> | null = null
+let flushTicker: ReturnType<typeof createTicker> | null = null
 let onError: ((ev: ErrorEvent) => void) | null = null
 let onRejection: ((ev: PromiseRejectionEvent) => void) | null = null
 let onVisibility: (() => void) | null = null
@@ -153,7 +154,8 @@ export function startTelemetry(opts: SdkConfig): void {
   window.addEventListener('error', onError)
   window.addEventListener('unhandledrejection', onRejection)
   document.addEventListener('visibilitychange', onVisibility)
-  flushTimer = setInterval(() => { void flush() }, FLUSH_INTERVAL_MS)
+  flushTicker = createTicker(() => { void flush() }, FLUSH_INTERVAL_MS)
+  flushTicker.start()
 }
 
 /** 停止（幂等）：清监听/计时器并尽力 flush（≤2s 语义由 keepalive 承担） */
@@ -163,9 +165,9 @@ export function stopTelemetry(): void {
   if (onError !== null) window.removeEventListener('error', onError)
   if (onRejection !== null) window.removeEventListener('unhandledrejection', onRejection)
   if (onVisibility !== null) document.removeEventListener('visibilitychange', onVisibility)
-  if (flushTimer !== null) {
-    clearInterval(flushTimer)
-    flushTimer = null
+  if (flushTicker !== null) {
+    flushTicker.stop()
+    flushTicker = null
   }
   void flush()
 }

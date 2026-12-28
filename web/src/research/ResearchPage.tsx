@@ -24,6 +24,7 @@ import { useResearchRun, sseConnLabel } from './useResearchRun'
 import { useResearchConversation } from './useResearchConversation'
 import { useAutoAnalysis } from './useAutoAnalysis'
 import { useResearchCandles } from './useResearchCandles'
+import { useTicker } from '../hooks/useTicker'
 import { currentLocale } from '../i18n'
 import { PositionConfirmCard } from './PositionConfirmCard'
 import { RunBubble } from './RunBubble'
@@ -280,17 +281,10 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 倒计时刷新（30s 一次重拉报价评估）
-  useEffect(() => {
-    const t = setInterval(() => void refreshLeft(), 30_000)
-    return () => clearInterval(t)
-  }, [refreshLeft])
-
-  // 顶栏新鲜度时钟（30s）
-  useEffect(() => {
-    const t = setInterval(() => setNowTick(Date.now()), 30_000)
-    return () => clearInterval(t)
-  }, [])
+  // 倒计时刷新（30s 一次重拉报价评估）+ 顶栏新鲜度时钟（30s）：useTicker 自调度，
+  // 卸载时 stop()（首次执行时机与旧 setInterval 等价：30s 后首跑）
+  useTicker(() => void refreshLeft(), 30_000)
+  useTicker(() => setNowTick(Date.now()), 30_000)
 
   // 顶栏交易对候选：库内已采集 ∪ provider 可交易 ∪ 注册表证券；失败回退静态兜底
   useEffect(() => {

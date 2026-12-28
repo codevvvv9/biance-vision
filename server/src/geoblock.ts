@@ -18,6 +18,7 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { kv, log } from './logger.js'
+import { createTicker } from 'biance-vision-brooks'
 
 type Range = [number, number]
 
@@ -134,7 +135,8 @@ export function initGeoBlock(): void {
       err,
     )
   }
-  setInterval(() => {
+  // 名单热更新轮询：跑完一轮再排下一次（旧 setInterval 行为等价：首次也是 60s 后）
+  const reloadTicker = createTicker(() => {
     try {
       const mtime = fs.statSync(LIST_FILE).mtimeMs
       if (mtime !== listMtimeMs) {
@@ -144,7 +146,8 @@ export function initGeoBlock(): void {
     } catch {
       /* 文件暂时缺失：维持旧名单，下轮再试 */
     }
-  }, RELOAD_POLL_MS).unref()
+  }, RELOAD_POLL_MS)
+  startUnrefd(reloadTicker)
 }
 
 /** 命中封锁策略？（白名单与内网段优先放行） */
@@ -173,14 +176,39 @@ export function geoBlockStatus(): {
   }
 }
 
-// 拦截日志聚合：大陆扫描流量可能很密，按分钟汇总一条，避免刷屏
+// 拦截日志聚合：大陆扫描流量可能很密，按分钟汇总一条，避免刷屏。
+// 惰性启动：首个拦截命中时才 start（旧实现模块加载即 setInterval + unref；
+// createTicker 不暴露句柄无法 unref，若模块加载即启动会让导入方脚本
+//（如 web/tests/geo-mobile-check.ts）退出时被句柄挂住；惰性启动对只在
+// 常驻 api 进程生效的聚合日志行为等价）
 let blockedCount = 0
 let lastBlockedIp = ''
-setInterval(() => {
-  if (blockedCount === 0) return
-  log.warn('geo', '已拦截中国大陆来源请求', kv({ 次数: blockedCount, 最近来源: lastBlockedIp }))
-  blockedCount = 0
-}, 60_000).unref()
+let geoLogTicker: ReturnType<typeof createTicker> | null = null
+/** createTicker 不暴露内部句柄，而本模块旧实现的两个轮询都 .unref()（导入方
+ *  含 web/tests/geo-mobile-check.ts 等测试脚本，退出时不得被句柄挂住）。在
+ *  start() 的同步窗口内对 globalThis.setTimeout 打 unref 补丁，仅作用于首个
+ *  schedule 的句柄（常驻进程后续重排的句柄无需 unref；脚本进程在首轮 60s
+ *  前已自然退出，补丁窗口外无并发调度）。 */
+function startUnrefd(t: ReturnType<typeof createTicker>): void {
+  const g = globalThis as { setTimeout: typeof setTimeout }
+  const real = g.setTimeout.bind(globalThis)
+  g.setTimeout = ((fn: Parameters<typeof setTimeout>[0], ms?: number, ...rest: unknown[]) => {
+    const h = real(fn as never, ms, ...(rest as never[]))
+    ;(h as NodeJS.Timeout).unref?.()
+    return h
+  }) as typeof setTimeout
+  t.start()
+  g.setTimeout = real as typeof setTimeout
+}
+function ensureGeoLogTicker(): void {
+  if (geoLogTicker !== null) return
+  geoLogTicker = createTicker(() => {
+    if (blockedCount === 0) return
+    log.warn('geo', '已拦截中国大陆来源请求', kv({ 次数: blockedCount, 最近来源: lastBlockedIp }))
+    blockedCount = 0
+  }, 60_000)
+  startUnrefd(geoLogTicker)
+}
 
 /** 防御性转义：拦截命中的 IP 必为合法 IPv4（纯数字+点），此处仍兜底防注入 */
 function escapeHtml(s: string): string {
@@ -426,6 +454,7 @@ function blockPageHtml(ip: string): string {
 function replyBlocked(ip: string, req: FastifyRequest, reply: FastifyReply): void {
   blockedCount++
   lastBlockedIp = ip
+  ensureGeoLogTicker()
   const wantsHtml = req.method === 'GET' && String(req.headers.accept ?? '').includes('text/html')
   if (wantsHtml) {
     void reply.code(403).header('content-type', 'text/html; charset=utf-8').send(blockPageHtml(ip))

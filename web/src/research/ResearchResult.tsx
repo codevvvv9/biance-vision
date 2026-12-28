@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import type { FollowUpAction, ResearchResult } from 'biance-vision-brooks'
+import { useTicker } from '../hooks/useTicker'
 import MiniMarkdown from '../components/MiniMarkdown'
 import SourcePreviewModal, { type SourcePreviewTarget } from './SourcePreviewModal'
 
@@ -80,10 +81,7 @@ interface StructureEventItem {
 function ExpiryCountdown({ expiryAt, asOfRemainingMs }: { expiryAt: number; asOfRemainingMs?: number }): JSX.Element {
   const { t } = useTranslation()
   const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000)
-    return () => clearInterval(t)
-  }, [])
+  useTicker(() => setNow(Date.now()), 30_000)
   const ms = expiryAt - now
   const frozen = asOfRemainingMs !== undefined ? t('research:result.asOfRemaining', { mins: Math.floor(asOfRemainingMs / 60000) }) : ''
   if (ms <= 0) return <>{t('research:result.expired', { time: new Date(expiryAt).toLocaleString() })}{frozen}</>

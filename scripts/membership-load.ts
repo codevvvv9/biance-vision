@@ -6,6 +6,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import Fastify from 'fastify'
+import { createTicker } from '../shared/src/timer.js'
 import assert from 'node:assert/strict'
 const requireServer = createRequire(
     new URL('../server/package.json', import.meta.url),
@@ -131,13 +132,14 @@ try {
     ends = started + duration * 1000
   const sleep = (ms: number) =>
     new Promise<void>((resolve) => setTimeout(resolve, ms))
-  const ticker = setInterval(
+  const ticker = createTicker(
     () =>
       console.log(
         `load ${((Date.now() - started) / 1000) | 0}s: ${requests} requests, ${errors} errors, in-flight ${inFlight}`,
       ),
     30000,
   )
+  ticker.start()
   const timers = Array.from({ length: pages }, (_, i) =>
     (async () => {
       await sleep(Math.min(duration * 1000, (i / pages) * 60000))
@@ -159,7 +161,7 @@ try {
   )
   await Promise.all(timers)
   await sleep(Math.max(0, ends - Date.now()))
-  clearInterval(ticker)
+  ticker.stop()
   clearTimeout(configChange)
   agent.destroy()
   const pct = (list: number[], p: number) => {
