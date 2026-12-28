@@ -14,3 +14,7 @@ export * from './admin.js'
 export * from './resultV2.js'
 export * from './membership.js'
 export * from './structure-alerts.js'
+export * from './opportunities.js'
+// 闸门④公式单一来源（shared/src/opportunity/gate.ts），经契约 barrel 供 server/web 引用
+export { breakevenWinRate, judgeBreakeven } from '../opportunity/gate.js'
+export type { BreakevenGateResult, BreakevenGateStatus } from '../opportunity/gate.js'
