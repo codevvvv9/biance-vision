@@ -140,13 +140,13 @@ export default function OpportunityDetail({ id, onClose }: { id: string; onClose
               </ol>
               <h3>{t('opportunities:detail.amountInputs')}</h3>
               <div className="opp-amount-inputs">
-                <label>{t('opportunities:gates.stake')} <span aria-hidden="true" className="req">*</span>
+                <label><span className="opp-req-line">{t('opportunities:gates.stake')}<span aria-hidden="true" className="req">*</span></span>
                   <input inputMode="decimal" value={stake === null ? '' : String(stake)} aria-required="true"
                     aria-invalid={stakeError !== null} onBlur={() => { if (stake === null || !Number.isFinite(stake) || stake <= 0) setStakeError(t('opportunities:invalidPositive')); else setStakeError(null) }}
                     onChange={(e) => setStake(e.target.value.trim() === '' ? null : Number(e.target.value))} />
                   {stakeError && <span role="alert" className="opp-gate-warn">{stakeError}</span>}
                 </label>
-                <label>{t('opportunities:gates.payout')} <span aria-hidden="true" className="req">*</span>
+                <label><span className="opp-req-line">{t('opportunities:gates.payout')}<span aria-hidden="true" className="req">*</span></span>
                   <input inputMode="decimal" value={payout === null ? '' : String(payout)} aria-required="true"
                     aria-invalid={payoutError !== null} onBlur={() => { if (payout === null || !Number.isFinite(payout) || payout <= 0) setPayoutError(t('opportunities:invalidPositive')); else setPayoutError(null) }}
                     onChange={(e) => setPayout(e.target.value.trim() === '' ? null : Number(e.target.value))} />

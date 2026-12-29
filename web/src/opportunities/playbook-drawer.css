@@ -143,30 +143,38 @@ section.pbd-summary {
   background: rgba(0, 208, 216, 0.04);
 }
 
+/* 手册切换：segmented tab（与机会页筛选同视觉，选中青底不再靠猜） */
 .pbd-tabs {
-  display: flex;
-  gap: 8px;
-  padding: 14px 24px 0;
+  display: inline-flex;
+  gap: 2px;
+  margin: var(--sp-4) var(--sp-5) 0;
+  padding: 3px;
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  align-self: flex-start;
 }
 
 .pbd-tab {
-  flex: 1;
-  padding: 8px 12px;
-  font-size: 13px;
+  padding: 6px var(--sp-4);
+  font-size: 12.5px;
   font-family: var(--sans);
-  color: var(--text-1);
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
   cursor: pointer;
 }
 
+.pbd-tab:hover { color: var(--text-1); }
+
 .pbd-tab[aria-selected='true'] {
   background: var(--cyan-soft);
-  border-color: var(--cyan);
   color: var(--cyan);
   font-weight: 600;
 }
+
+.pbd-tab:focus-visible { outline: 1px solid var(--cyan); outline-offset: 1px; }
 
 .pbd-body {
   flex: 1;

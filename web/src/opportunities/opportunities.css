@@ -1,8 +1,8 @@
 /* 交易机会页样式（T12/T13，docs/trading-opportunities-plan.md §2.3–§2.5）。
    唯一颜色来源 tokens.css；不写死色值；数据值不做动画。 */
 
-.opp-page { max-width: 1440px; margin: 0 auto; }
-.opp-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-5); }
+.opp-page { max-width: 1440px; margin: 0 auto; padding: var(--sp-2) 0 var(--sp-8); }
+.opp-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-6); }
 .opp-header h1 { font-size: 20px; margin: 0; }
 .opp-status-line { margin: var(--sp-1) 0 0; font-size: 12px; color: var(--text-2); font-family: var(--mono); }
 .opp-symbol-select { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-1); }
@@ -12,7 +12,7 @@
 }
 
 /* 筛选：两组 segmented tab（手册 / 状态）+ 交易对 chips 独立行 */
-.opp-filters { display: flex; flex-direction: column; gap: var(--sp-4); margin-bottom: var(--sp-5); }
+.opp-filters { display: flex; flex-direction: column; gap: var(--sp-4); margin-bottom: var(--sp-6); }
 .opp-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); }
 .opp-tabs {
   display: inline-flex; gap: 2px; padding: 3px;
@@ -122,7 +122,7 @@
   .opp-detail { padding: var(--sp-4); }
   .opp-detail .opp-gates { grid-template-columns: 1fr 1fr; }
 }
-.opp-banner { margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); border: 1px solid var(--amber); background: var(--bg-2); color: var(--amber); font-size: 12px; }
+.opp-banner { margin: 0 0 var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-sm); border: 1px solid var(--amber); background: var(--bg-2); color: var(--amber); font-size: 12px; }
 .opp-banner-stop { border-color: var(--down); color: var(--down); }
 
 /* 状态覆盖 */
@@ -168,6 +168,7 @@
 .opp-timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); font-size: 12px; color: var(--text-1); display: flex; flex-direction: column; gap: 5px; }
 .opp-amount-inputs { display: flex; gap: var(--sp-4); flex-wrap: wrap; }
 .opp-amount-inputs label { display: flex; flex-direction: column; gap: var(--sp-1); font-size: 12px; color: var(--text-1); }
+.opp-req-line { display: block; }
 .opp-amount-inputs input { width: 140px; height: 32px; padding: 0 var(--sp-2); border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--text); font-family: var(--mono); }
 .opp-amount-inputs input[aria-invalid='true'] { border-color: var(--down); }
 .req { color: var(--down); margin-left: 2px; }
