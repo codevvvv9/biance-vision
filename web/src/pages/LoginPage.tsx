@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { apiErrorMessage, websiteLocale as websiteLocaleOf } from '@biance/shared-ui'
 import { useAuth } from '../auth/AuthContext'
 import AuthFx from '../components/AuthFx'
+import DuckRunCanvas from '../components/DuckRunCanvas'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import Magnet from '../components/fx/Magnet'
 import SplitText from '../components/fx/SplitText'
@@ -67,19 +68,11 @@ export default function LoginPage(): JSX.Element {
 
   return (
     <div className="auth-split">
-      {/* 左：深色品牌面（星点/行情背景 + 细同心弧线 + 品牌文案与三个真实数字） */}
+      {/* 左：深色品牌面（星点背景 + 小鸭避险动态 + 品牌文案与三个真实数字） */}
       <section className="auth-brand-pane">
         <AuthFx />
-        <svg className="auth-brand-arcs" viewBox="0 0 806 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <g fill="none" stroke="var(--bv-line)" strokeWidth="1">
-            {[160, 260, 360, 470, 590].map((r) => <circle key={r} cx="470" cy="420" r={r} />)}
-          </g>
-          <circle cx="470" cy="420" r="310" fill="none" stroke="var(--bv-cyan)" opacity="0.22" strokeWidth="1" />
-        </svg>
+        <DuckRunCanvas />
         <div className="auth-brand-inner">
-          <span className="auth-brand-mark-wrap">
-            <img className="auth-brand-mark" src={duckMark} alt="" width="88" height="88" />
-          </span>
           <p className="auth-brand-eyebrow">{t('login.brandEyebrow')}</p>
           <h1 className="auth-brand-title">
             <SplitText text={t('login.brandTitle')} delay={0.14} gradient={['#f5cc58', '#f4e3a7']} />
