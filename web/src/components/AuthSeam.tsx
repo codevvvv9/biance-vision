@@ -48,6 +48,8 @@ function pathOf(points: SeamPoint[]): string {
 
 export default function AuthSeam({ zigzag }: { zigzag: SeamPoint[] }): JSX.Element {
   const d = pathOf(zigzag)
+  // 穿越脉冲的落点：取折线第 3 个折点（无则中点）
+  const flashY = zigzag[Math.min(3, zigzag.length - 2)]?.y ?? 500
   // 缝底多边形：沿折线去、沿折线右移 16px 回
   const groove =
     `${pathOf(zigzag)} L ${zigzag
@@ -58,7 +60,7 @@ export default function AuthSeam({ zigzag }: { zigzag: SeamPoint[] }): JSX.Eleme
   return (
     <svg
       className="auth-seam"
-      viewBox="0 0 80 1000"
+      viewBox="0 0 320 1000"
       preserveAspectRatio="none"
       aria-hidden="true"
     >
@@ -106,6 +108,32 @@ export default function AuthSeam({ zigzag }: { zigzag: SeamPoint[] }): JSX.Eleme
         strokeWidth={0.8}
         vectorEffect="non-scaling-stroke"
       />
+      <defs>
+        <linearGradient id="seam-beam-in" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="rgba(96, 232, 240, 0)" />
+          <stop offset="1" stopColor="rgba(190, 248, 252, 0.95)" />
+        </linearGradient>
+        <linearGradient id="seam-beam-out" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="rgba(190, 248, 252, 0.6)" />
+          <stop offset="1" stopColor="rgba(96, 232, 240, 0)" />
+        </linearGradient>
+      </defs>
+      {/* 穿越脉冲：光束从品牌面加速冲向折缝 → 折点上炸开涟漪 → 衰减穿出到表单面 */}
+      <g className="seam-travel" transform={`translate(40 ${flashY.toFixed(1)})`}>
+        <g className="seam-in">
+          <rect x={-96} y={-1.2} width={96} height={2.4} rx={1.2} fill="url(#seam-beam-in)" />
+          <circle cx={-2} cy={0} r={2.6} fill="rgba(224, 252, 255, 0.98)" />
+          <circle cx={-2} cy={0} r={6} fill="rgba(96, 232, 240, 0.35)" />
+        </g>
+        <circle className="seam-flash-ring" cx={0} cy={0} r={16} fill="none" stroke="rgba(150, 240, 248, 0.9)" strokeWidth={2} />
+        <circle className="seam-flash-ring seam-flash-ring2" cx={0} cy={0} r={24} fill="none" stroke="rgba(96, 232, 240, 0.5)" strokeWidth={1} />
+        <circle className="seam-flash-core" cx={0} cy={0} r={8} fill="rgba(224, 252, 255, 0.85)" />
+        <g className="seam-out">
+          <rect x={0} y={-1.6} width={130} height={3.2} rx={1.6} fill="url(#seam-beam-out)" />
+          <circle className="seam-out-dot" cx={4} cy={0} r={3.2} fill="rgba(224, 252, 255, 0.95)" />
+          <circle cx={4} cy={0} r={8} fill="rgba(96, 232, 240, 0.3)" />
+        </g>
+      </g>
     </svg>
   )
 }
