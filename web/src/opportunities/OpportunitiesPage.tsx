@@ -71,37 +71,41 @@ export default function OpportunitiesPage(): JSX.Element {
       {full && <OppFullBanner max={eventDiscipline?.maxPerDay ?? 3} />}
 
       <div className="opp-filters" data-testid="opp-filters">
-        <div className="opp-filter-group" role="group" aria-label={t('opportunities:filters.playbook')}>
-          {PLAYBOOK_LIST.map((p) => (
-            <button key={p.id} type="button"
-              className={`chip ${filters.playbook === p.id ? 'active' : ''}`}
-              aria-pressed={filters.playbook === p.id}
-              onClick={() => setFilters((f) => ({ ...f, playbook: p.id }))}>
-              {t(p.labelKey)}
-            </button>
-          ))}
-        </div>
-        <div className="opp-filter-group" role="tablist" aria-label={t('opportunities:filters.actionable')}>
-          {(['actionable', 'rejected', 'history'] as const).map((tab) => (
-            <button key={tab} type="button" role="tab" aria-selected={filters.statusTab === tab}
-              className={`chip ${filters.statusTab === tab ? 'active' : ''}`}
-              onClick={() => setFilters((f) => ({ ...f, statusTab: tab }))}>
-              {t(`opportunities:filters.${tab}`)}
-              {tab === 'actionable' && ` ${state.counts.actionable}`}
-              {tab === 'rejected' && ` ${state.counts.rejected}`}
-            </button>
-          ))}
-        </div>
-        {symbols.length > 0 && (
-          <div className="opp-filter-group" role="group" aria-label={t('opportunities:filters.symbols')}>
-            {symbols.map((s) => (
-              <button key={s} type="button"
-                className={`chip ${filters.symbol === s ? 'active' : ''}`}
-                aria-pressed={filters.symbol === s}
-                onClick={() => setFilters((f) => ({ ...f, symbol: f.symbol === s ? null : s }))}>
-                {s}
+        <div className="opp-filter-row">
+          <div className="opp-tabs" role="tablist" aria-label={t('opportunities:filters.playbook')}>
+            {PLAYBOOK_LIST.map((p) => (
+              <button key={p.id} type="button" role="tab"
+                aria-selected={filters.playbook === p.id}
+                onClick={() => setFilters((f) => ({ ...f, playbook: p.id }))}>
+                {t(p.labelKey)}
               </button>
             ))}
+          </div>
+          <div className="opp-tabs" role="tablist" aria-label={t('opportunities:filters.actionable')}>
+            {(['actionable', 'rejected', 'history'] as const).map((tab) => (
+              <button key={tab} type="button" role="tab"
+                aria-selected={filters.statusTab === tab}
+                onClick={() => setFilters((f) => ({ ...f, statusTab: tab }))}>
+                {t(`opportunities:filters.${tab}`)}
+                {tab === 'actionable' && ` ${state.counts.actionable}`}
+                {tab === 'rejected' && ` ${state.counts.rejected}`}
+              </button>
+            ))}
+          </div>
+        </div>
+        {symbols.length > 0 && (
+          <div className="opp-filter-row opp-symbols-row">
+            <span className="opp-symbols-label">{t('opportunities:filters.symbols')}</span>
+            <div className="opp-filter-group" role="group" aria-label={t('opportunities:filters.symbols')}>
+              {symbols.map((s) => (
+                <button key={s} type="button"
+                  className={`chip ${filters.symbol === s ? 'active' : ''}`}
+                  aria-pressed={filters.symbol === s}
+                  onClick={() => setFilters((f) => ({ ...f, symbol: f.symbol === s ? null : s }))}>
+                  {s}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -124,10 +128,12 @@ export default function OpportunitiesPage(): JSX.Element {
                     <ul className="opp-rejected-list" data-testid="opp-rejected-list">
                       {list.length === 0 && <li className="muted">{t('opportunities:rejected.empty')}</li>}
                       {list.map((o) => (
-                        <li key={o.id}>
-                          <span className="mono">{fmtDateTime(o.closeTime)}</span> · {o.symbol}·{o.interval} · {o.kind}
-                          · <span className="opp-reject-reason">{t(`opportunities:gates.${o.report.steps.find((s) => s.status === 'fail')?.gate ?? 'vetoes'}`)}</span>
-                          <button type="button" className="btn btn-ghost" onClick={() => openDetail(o.id)}>{t('opportunities:rejected.evidence')}</button>
+                        <li key={o.id} className="opp-reject-row">
+                          <span className="mono opp-reject-time">{fmtDateTime(o.closeTime)}</span>
+                          <span className="opp-reject-sig mono">{o.symbol}·{o.interval}</span>
+                          <span>{o.kind}</span>
+                          <span className="opp-reject-reason">{t(`opportunities:gates.${o.report.steps.find((s) => s.status === 'fail')?.gate ?? 'vetoes'}`)}</span>
+                          <button type="button" className="btn btn-ghost opp-reject-evidence" onClick={() => openDetail(o.id)}>{t('opportunities:rejected.evidence')}</button>
                         </li>
                       ))}
                     </ul>

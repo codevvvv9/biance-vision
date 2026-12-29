@@ -138,7 +138,6 @@ function Shell(): JSX.Element {
   return (
     <>
       <div className="bg-fx" aria-hidden>
-        <div className="bg-grid" />
         {user && !dev ? <AuroraBg /> : null}
         <div className="bg-glow glow-a" />
         <div className="bg-glow glow-b" />

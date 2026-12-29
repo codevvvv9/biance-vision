@@ -98,14 +98,17 @@ body {
     radial-gradient(700px 400px at 50% 115%, color-mix(in srgb, var(--up) 4.5%, transparent), transparent 60%),
     var(--bg-0);
 }
-.bg-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(120, 160, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(120, 160, 255, 0.035) 1px, transparent 1px);
-  background-size: 46px 46px;
-  mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 100%);
+/* 交互元素一律小手光标（全局纪律，不逐处声明） */
+button:not(:disabled),
+[role='tab'],
+[role='option'],
+[role='button'],
+select,
+summary,
+label > input[type='checkbox'],
+label > input[type='radio'],
+a[href] {
+  cursor: pointer;
 }
 .bg-glow {
   position: absolute;

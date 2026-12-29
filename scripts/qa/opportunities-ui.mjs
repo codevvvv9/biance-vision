@@ -405,12 +405,12 @@ try {
   await page.getByTestId('opp-history-table').getByText('taken', { exact: true }).waitFor()
   await page.getByRole('tab', { name: /可操作/ }).click()
 
-  // ---- 9. 筛选三组生效（手册 × 状态 × 交易对） ----
-  await page.getByRole('button', { name: '事件合约' }).click()
+  // ---- 9. 筛选三组生效（手册 tab × 状态 tab × 交易对 chips） ----
+  await page.getByRole('tab', { name: '事件合约' }).click()
   await page.waitForFunction(() => document.querySelector('[data-testid=opp-stream]')?.querySelectorAll('.opp-card-perp').length === 0)
-  await page.getByRole('button', { name: '永续合约' }).click()
+  await page.getByRole('tab', { name: '永续合约' }).click()
   await page.waitForFunction(() => document.querySelector('[data-testid=opp-stream]')?.querySelectorAll('.opp-card-perp').length === 1)
-  await page.getByRole('button', { name: '全部', exact: true }).click()
+  await page.getByRole('tab', { name: '全部', exact: true }).click()
   await page.getByRole('button', { name: 'ETHUSDT', exact: true }).click()
   await page.waitForFunction(() => {
     const stream = document.querySelector('[data-testid=opp-stream]')

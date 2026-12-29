@@ -109,10 +109,11 @@ export default function OpportunityDetail({ id, onClose }: { id: string; onClose
           <button type="button" className="btn btn-ghost" onClick={close}>{t('opportunities:detail.back')}</button>
         </header>
         {event && (
-          <div className="opp-detail-body">
+          <>
+            <h3 className="opp-detail-checks-title">{t('opportunities:detail.checks')}</h3>
+            <GateStrip report={event.report} stake={stake} payout={payout} onStakeChange={setStake} onPayoutChange={setPayout} />
+            <div className="opp-detail-body">
             <div className="opp-detail-left">
-              <h3>{t('opportunities:detail.checks')}</h3>
-              <GateStrip report={event.report} stake={stake} payout={payout} onStakeChange={setStake} onPayoutChange={setPayout} />
               {bars.length > 0 && (
                 <div className="opp-detail-chart">
                   <BrooksChart bars={bars} analysis={analysis} upColor={upColor} highlightTime={event.openTime}
@@ -158,7 +159,8 @@ export default function OpportunityDetail({ id, onClose }: { id: string; onClose
               </footer>
               <p className="opp-card-disclaimer">{t('opportunities:eventPage.footer')}</p>
             </div>
-          </div>
+            </div>
+          </>
         )}
         {error === 'eventError' && <p role="alert">{t('opportunities:detail.eventError')}</p>}
       </section>
