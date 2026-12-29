@@ -2,13 +2,14 @@ import { brand } from '@biance/brand/identity'
 import duckMark from '@biance/brand/mark.svg'
 import '@biance/brand/tokens.css'
 import '../styles/auth-split.css'
-import { useEffect, useState, type FocusEvent } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type FocusEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { apiErrorMessage, websiteLocale as websiteLocaleOf } from '@biance/shared-ui'
 import { useAuth } from '../auth/AuthContext'
 import AuthFx from '../components/AuthFx'
+import AuthSeam, { makeZigzag, seamClip } from '../components/AuthSeam'
 import DuckRunCanvas from '../components/DuckRunCanvas'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import Magnet from '../components/fx/Magnet'
@@ -33,6 +34,8 @@ export default function LoginPage(): JSX.Element {
   const [fieldError, setFieldError] = useState<{ username?: string; password?: string }>({})
   const [agreed, setAgreed] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  // 折线接缝：每次加载随机生成，一次会话内稳定
+  const zigzag = useMemo(makeZigzag, [])
 
   const validateField = (name: 'username' | 'password', value: string): string | undefined =>
     (name === 'username' ? value.trim() : value) === '' ? t(`login.${name}Required`) : undefined
@@ -86,16 +89,11 @@ export default function LoginPage(): JSX.Element {
         </div>
       </section>
 
-      {/* 嵌合式分界：凹槽 + 导光缝 + 四枚菱形锁扣节点 */}
-      <div className="auth-joint" aria-hidden="true">
-        <span className="auth-joint-node" />
-        <span className="auth-joint-node" />
-        <span className="auth-joint-node" />
-        <span className="auth-joint-node" />
-      </div>
+      {/* 随机折线分界：暗棱/受光棱/投影三重 3D，缝底透出星点与小鸭 */}
+      <AuthSeam zigzag={zigzag} />
 
-      {/* 右：暗色登录表单面（嵌进品牌面） */}
-      <section className="auth-form-pane">
+      {/* 右：暗色登录表单面（左缘沿折线裁切，嵌进品牌面） */}
+      <section className="auth-form-pane" style={{ '--seam-clip': seamClip(zigzag) } as CSSProperties}>
         <div className="auth-lang">
           <LanguageSwitcher />
         </div>

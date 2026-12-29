@@ -35,96 +35,22 @@
   z-index: 1;
   pointer-events: none;
 }
-/* 嵌合式分界：两块面板像机加工件一样互相咬合——
-   品牌面侧刻凹槽、表单面整块内凹，缝里嵌一条青光导光缝，
-   四枚菱形嵌合节点（顶光渐变+青光脉冲）像锁扣一样把两板压在一起。 */
-.auth-joint {
+/* 随机折线分界：SVG 接缝（暗棱/受光棱/投影）+ 表单面板 clip-path 咬合 */
+.auth-seam {
   position: absolute;
-  left: 56%;
+  left: calc(56% - 40px);
   top: 0;
-  bottom: 0;
-  width: 30px;
-  transform: translateX(-50%);
+  width: 80px;
+  height: 100%;
   z-index: 3;
   pointer-events: none;
-  /* 纵向凹槽：暗缘 → 槽底 → 受光缘 */
-  background: linear-gradient(
-    90deg,
-    transparent 0,
-    rgba(3, 8, 15, 0.34) 8px,
-    rgba(2, 6, 12, 0.58) 12px,
-    rgba(2, 6, 12, 0.58) 15px,
-    rgba(8, 18, 30, 0.3) 19px,
-    transparent 24px
-  );
 }
-/* 导光缝：贯穿的 1px 青光线，中段最亮，向两端淡出 */
-.auth-joint::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: linear-gradient(
-    180deg,
-    transparent 0,
-    rgba(84, 222, 232, 0.4) 10%,
-    rgba(96, 232, 240, 0.62) 50%,
-    rgba(84, 222, 232, 0.4) 90%,
-    transparent 100%
-  );
-  box-shadow:
-    0 0 10px rgba(84, 222, 232, 0.32),
-    0 0 2px rgba(120, 240, 248, 0.55);
-}
-/* 表单面板左缘内凹（被压进品牌面下方 3D 感） */
 .auth-form-pane {
-  box-shadow: inset 30px 0 34px -26px rgba(1, 4, 9, 0.85);
+  clip-path: var(--seam-clip, none);
 }
-/* 嵌合节点：菱形锁扣，顶面受光、底面投影 */
-.auth-joint-node {
-  position: absolute;
-  left: 50%;
-  width: 13px;
-  height: 13px;
-  transform: translate(-50%, -50%) rotate(45deg);
-  background: linear-gradient(135deg, #33455a 0%, #16222f 46%, #0b141e 100%);
-  border: 1px solid rgba(84, 222, 232, 0.34);
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(190, 235, 245, 0.4),
-    0 0 9px rgba(84, 222, 232, 0.22);
-  animation: auth-joint-pulse 3.4s ease-in-out infinite;
-}
-/* 节点核心亮点 */
-.auth-joint-node::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  background: radial-gradient(circle at 35% 30%, rgba(150, 240, 248, 0.9), rgba(84, 222, 232, 0.15) 70%);
-  border-radius: 1px;
-}
-.auth-joint-node:nth-child(1) { top: 16%; animation-delay: 0s; }
-.auth-joint-node:nth-child(2) { top: 40%; animation-delay: 0.85s; }
-.auth-joint-node:nth-child(3) { top: 64%; animation-delay: 1.7s; }
-.auth-joint-node:nth-child(4) { top: 88%; animation-delay: 2.55s; }
-@keyframes auth-joint-pulse {
-  0%, 100% {
-    box-shadow:
-      0 2px 6px rgba(0, 0, 0, 0.65),
-      inset 0 1px 0 rgba(190, 235, 245, 0.4),
-      0 0 7px rgba(84, 222, 232, 0.16);
-  }
-  50% {
-    box-shadow:
-      0 2px 6px rgba(0, 0, 0, 0.65),
-      inset 0 1px 0 rgba(190, 235, 245, 0.4),
-      0 0 16px rgba(84, 222, 232, 0.5);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .auth-joint-node { animation: none; }
+@media (max-width: 1023px) {
+  .auth-seam { display: none; }
+  .auth-form-pane { clip-path: none; }
 }
 .auth-brand-inner {
   position: relative;
