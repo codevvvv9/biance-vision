@@ -86,7 +86,15 @@ export default function LoginPage(): JSX.Element {
         </div>
       </section>
 
-      {/* 右：浅色登录表单面 */}
+      {/* 嵌合式分界：凹槽 + 导光缝 + 四枚菱形锁扣节点 */}
+      <div className="auth-joint" aria-hidden="true">
+        <span className="auth-joint-node" />
+        <span className="auth-joint-node" />
+        <span className="auth-joint-node" />
+        <span className="auth-joint-node" />
+      </div>
+
+      {/* 右：暗色登录表单面（嵌进品牌面） */}
       <section className="auth-form-pane">
         <div className="auth-lang">
           <LanguageSwitcher />
