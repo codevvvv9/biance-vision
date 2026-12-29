@@ -31,11 +31,30 @@ function Countdown({ expiresAt }: { expiresAt: number | null }): JSX.Element | n
   if (remaining <= 0) {
     return <span className="opp-countdown still">{t('opportunities:countdown.expired')}</span>
   }
-  const ratio = Math.max(0, Math.min(1, remaining / 120_000))
   return (
     <span className="opp-countdown">
-      <span className="opp-countdown-bar" style={{ ['--opp-countdown-ratio' as string]: String(ratio) }} aria-hidden="true" />
       {t('opportunities:countdown.remaining', { time: fmtDuration(remaining) })}
+    </span>
+  )
+}
+
+/** 原型签名：卡片标题下的全宽倒计时条（时间进度，非数据动画；窗口 120s 线性耗尽） */
+function TimerBar({ expiresAt }: { expiresAt: number | null }): JSX.Element | null {
+  const [, setTick] = useState(0)
+  useTicker(() => setTick((n) => n + 1), 1000, { enabled: expiresAt !== null })
+  if (expiresAt === null) return null
+  const remaining = expiresAt - Date.now()
+  if (remaining <= 0) return null
+  const ratio = Math.max(0, Math.min(1, remaining / 120_000))
+  return <div className="opp-timer" aria-hidden="true"><i style={{ width: `${ratio * 100}%` }} /></div>
+}
+
+/** 原型签名：方向胶囊（↗/↘ + 涨跌色 soft 底），文字不只靠颜色 */
+function DirPill({ dir, label }: { dir: 'up' | 'down'; label: string }): JSX.Element {
+  return (
+    <span className={`opp-dir ${dir}`}>
+      <span aria-hidden="true">{dir === 'up' ? '↗' : '↘'}</span>
+      {label}
     </span>
   )
 }
@@ -77,16 +96,21 @@ export function EventOpportunityCard({ opportunity, onChanged, onError, onOpenDe
   return (
     <article className={`opp-card ${expired ? 'opp-card-expired' : ''}`} data-testid="opportunity-card" data-status={opportunity.status}>
       <header className="opp-card-head">
-        <div>
-          <strong>{t('opportunities:card.event')}·{opportunity.report.outcome?.horizon ?? ''}</strong>
-          <span className="opp-card-sub">{opportunity.symbol}·{t('opportunities:card.perpHorizon')}·{opportunity.interval}</span>
+        <div className="opp-card-id">
+          <span className="opp-tag is-event">
+            {t('opportunities:card.event')}
+            {opportunity.report.outcome?.horizon ? ` · ${t(`opportunities:drawer.horizon.${opportunity.report.outcome.horizon}`)}` : ''}
+          </span>
+          <span className="opp-card-sub">{opportunity.symbol} · {t('opportunities:card.perpHorizon')} · {opportunity.interval}</span>
+          <DirPill dir={opportunity.report.outcome?.side === 'Higher' ? 'up' : 'down'} label={sideWord(t, opportunity.report.outcome?.side)} />
         </div>
-        <span className={`opp-side ${opportunity.report.outcome?.side === 'Higher' ? 'up' : 'down'}`}>{sideWord(t, opportunity.report.outcome?.side)}</span>
         {!locked && <Countdown expiresAt={opportunity.expiresAt} />}
       </header>
-      <p className="opp-card-meta">
-        {t('opportunities:card.kindLabel', { interval: opportunity.interval, kind: opportunity.kind })} · {t('opportunities:card.closedAt', { time: fmtDateTime(opportunity.closeTime) })} · {t('opportunities:card.swingStandard', { k: EVENT_PLAYBOOK.swingK })}
-      </p>
+      <h3 className="opp-card-title">
+        {opportunity.kind} {sideWord(t, opportunity.report.outcome?.side)}
+        <span className="opp-title-when">{t('opportunities:card.closedAt', { time: fmtDateTime(opportunity.closeTime) })} · {t('opportunities:card.swingStandard', { k: EVENT_PLAYBOOK.swingK })}</span>
+      </h3>
+      <TimerBar expiresAt={expired ? null : opportunity.expiresAt} />
       {expired
         ? <div className="opp-gates opp-gates-expired" data-testid="gate-strip"><GateStrip report={opportunity.report} compact /></div>
         : <GateStrip report={opportunity.report} stake={stake} payout={payout} onStakeChange={setStake} onPayoutChange={setPayout} compact />}
@@ -157,13 +181,11 @@ export function PerpOpportunityCard({ opportunity, onChanged, onError, onOpenDet
   return (
     <article className="opp-card opp-card-perp" data-testid="opportunity-card" data-status={opportunity.status}>
       <header className="opp-card-head">
-        <div>
-          <strong>{t('opportunities:card.perp')}</strong>
-          <span className="opp-card-sub">{opportunity.symbol}·{opportunity.interval}</span>
+        <div className="opp-card-id">
+          <span className="opp-tag is-perp">{t('opportunities:card.perp')}</span>
+          <span className="opp-card-sub">{opportunity.symbol} · {opportunity.interval}</span>
+          <DirPill dir={opportunity.report.direction === 'bull' ? 'up' : 'down'} label={opportunity.report.direction === 'bull' ? t('opportunities:card.long') : t('opportunities:card.short')} />
         </div>
-        <span className={`opp-side ${opportunity.report.direction === 'bull' ? 'up' : 'down'}`}>
-          {opportunity.report.direction === 'bull' ? t('opportunities:card.long') : t('opportunities:card.short')}
-        </span>
       </header>
       <div className="opp-perp-body">
         <ul className="opp-checks" aria-label={t('opportunities:card.checks')}>

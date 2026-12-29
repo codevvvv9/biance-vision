@@ -169,8 +169,8 @@ section.pbd-summary {
 .pbd-tab:hover { color: var(--text-1); }
 
 .pbd-tab[aria-selected='true'] {
-  background: var(--cyan-soft);
-  color: var(--cyan);
+  background: var(--cyan);
+  color: var(--on-accent);
   font-weight: 600;
 }
 

@@ -23,41 +23,57 @@
   background: transparent; color: var(--text-2); font-size: 12px; font-family: var(--sans);
 }
 .opp-tabs button:hover { color: var(--text-1); }
-.opp-tabs button[aria-selected='true'] { background: var(--cyan-soft); color: var(--cyan); font-weight: 600; }
+/* 选中态 = 实青底深字（原型导航语言，一眼锁定激活项） */
+.opp-tabs button[aria-selected='true'] { background: var(--cyan); color: var(--on-accent); font-weight: 600; }
 .opp-tabs button:focus-visible { outline: 1px solid var(--cyan); outline-offset: 1px; }
 .opp-symbols-row { gap: var(--sp-3); }
 .opp-symbols-label { font-size: 12px; color: var(--text-2); flex: none; }
 .opp-filter-group { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .opp-filters .chip {
   height: 28px; padding: 0 var(--sp-3); border-radius: 999px; border: 1px solid var(--line);
-  background: var(--bg-1); color: var(--text-1); font-size: 12px;
+  background: transparent; color: var(--text-1); font-size: 12px;
 }
+.opp-filters .chip:hover { border-color: var(--line-3); color: var(--text); }
 .opp-filters .chip.active { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-soft); }
 
 /* 布局：左机会流 + 右 320 纪律栏 */
 .opp-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--sp-6); align-items: start; }
 
-/* 机会卡 */
+/* 机会卡（原型签名：实底 bg-1、类型/方向胶囊、信号标题、全宽倒计时条） */
 .opp-stream { display: flex; flex-direction: column; gap: var(--sp-4); }
 .opp-card {
-  background: var(--panel-bg); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: var(--sp-4) var(--sp-5); box-shadow: var(--shadow);
+  background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: var(--sp-4) var(--sp-5);
 }
 .opp-card-expired { border-style: dashed; opacity: 0.9; }
-.opp-card-head { display: flex; align-items: center; gap: var(--sp-2); }
-.opp-card-head strong { font-size: 14px; color: var(--text); }
-.opp-card-sub { margin-left: 8px; font-size: 12px; color: var(--text-2); font-family: var(--mono); }
-.opp-card-head .opp-side { margin-left: auto; }
+.opp-card-head { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.opp-card-id { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; flex: 1; min-width: 0; }
+.opp-card-sub { font-size: 12px; color: var(--text-2); font-family: var(--mono); }
+.opp-tag {
+  display: inline-flex; align-items: center; padding: 2px 10px; min-height: 24px;
+  border-radius: 999px; font-size: 12px; letter-spacing: 0.02em;
+  background: var(--bg-2); color: var(--text-1); border: 1px solid var(--line);
+}
+.opp-tag.is-event { border-color: var(--amber); color: var(--amber); background: rgba(240, 185, 11, 0.1); }
+.opp-tag.is-perp { border-color: var(--blue); color: var(--blue); background: rgba(77, 163, 255, 0.12); }
+.opp-dir {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; min-height: 24px;
+  border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em;
+}
+.opp-dir.up { background: rgba(0, 214, 143, 0.14); color: var(--up); }
+.opp-dir.down { background: rgba(255, 77, 106, 0.14); color: var(--down); }
+.opp-card-title { font-size: 16px; font-weight: 600; color: var(--text); margin: var(--sp-2) 0 0; display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; }
+.opp-title-when { font-size: 13px; font-weight: 400; color: var(--text-2); }
+.opp-card-meta { margin: var(--sp-1) 0; font-size: 12px; color: var(--text-2); }
 .opp-side { font-family: var(--mono); font-weight: 600; font-size: 13px; }
 .opp-side.up { color: var(--up); }
 .opp-side.down { color: var(--down); }
-.opp-card-meta { margin: 6px 0; font-size: 12px; color: var(--text-2); }
 
-/* 倒计时条：宽度随窗口耗尽缩短（CSS 变量比例，非数据动画） */
-.opp-countdown { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 14px; color: var(--amber); }
+/* 全宽倒计时条：时间进度（原型 .timer），窗口 120s 线性耗尽 */
+.opp-timer { position: relative; height: 3px; background: var(--bg-3); border-radius: 2px; margin: var(--sp-3) 0 var(--sp-4); overflow: hidden; }
+.opp-timer i { position: absolute; inset: 0 auto 0 0; display: block; background: var(--amber); border-radius: 2px; }
+.opp-countdown { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-2); font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 15px; color: var(--amber); }
 .opp-countdown.still { color: var(--text-2); }
-.opp-countdown-bar { width: 64px; height: 6px; border-radius: 3px; background: var(--bg-3); position: relative; overflow: hidden; }
-.opp-countdown-bar::after { content: ''; position: absolute; inset: 0; background: var(--amber); transform: scaleX(var(--opp-countdown-ratio, 1)); transform-origin: left; }
 
 /* 四道闸门条（卡片内四列；详情弹层里全宽一行，格子不再挤压换行） */
 .opp-gates { display: grid; grid-template-columns: 0.95fr 0.95fr 0.95fr 1.25fr; gap: var(--sp-2); margin: var(--sp-2) 0; }
@@ -68,10 +84,13 @@
 .opp-gate-detail { margin-top: 4px; font-size: 11px; color: var(--text-2); line-height: 1.5; }
 .opp-gate.pass { border-color: var(--line); }
 .opp-gate.pass .st, .opp-gate.pass .opp-gate-num { color: var(--up); }
+.opp-gate.pass .opp-gate-num { background: var(--up); color: var(--on-accent); }
 .opp-gate.fail { border-color: var(--down); }
 .opp-gate.fail .st, .opp-gate.fail .opp-gate-num, .opp-gate.fail .opp-gate-detail { color: var(--down); }
+.opp-gate.fail .opp-gate-num { background: var(--down); color: var(--on-accent); }
 .opp-gate.wait { border-color: var(--amber); }
 .opp-gate.wait .st, .opp-gate.wait .opp-gate-num { color: var(--amber); }
+.opp-gate.wait .opp-gate-num { background: var(--amber); color: var(--on-accent); }
 .opp-gate.skip .st, .opp-gate.skip .opp-gate-detail { color: var(--text-3); }
 .opp-gate-input { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .opp-gate-input input { width: 52px; height: 26px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--text); font-family: var(--mono); font-size: 12px; text-align: right; }
@@ -105,13 +124,14 @@
 
 /* 右栏 */
 .opp-sidebar { display: flex; flex-direction: column; gap: var(--sp-4); }
-.opp-side-panel { background: var(--panel-bg); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--sp-4); }
+.opp-side-panel { background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--sp-4); }
 .opp-side-panel h2 { font-size: 13px; margin: 0 0 var(--sp-2); color: var(--text-1); }
 .opp-side-list { list-style: none; margin: 0 0 8px; padding: 0; font-size: 12px; color: var(--text-2); display: flex; flex-direction: column; gap: 3px; }
 .opp-side-list li.locked { color: var(--text-1); }
 .opp-lock { margin-left: 6px; color: var(--amber); font-size: 11px; }
 .opp-slots { display: flex; gap: 4px; margin-bottom: 8px; }
-.opp-slot { width: 18px; height: 10px; border-radius: 3px; background: var(--bg-3); border: 1px solid var(--line); }
+/* 纪律进度胶囊（原型：三段圆角胶囊，已用=青实、剩余=灰） */
+.opp-slot { width: 34px; height: 8px; border-radius: 999px; background: var(--bg-3); border: 1px solid var(--line); }
 .opp-slot.filled { background: var(--cyan); border-color: var(--cyan); }
 .opp-side-list { margin-bottom: var(--sp-2); }
 
@@ -153,7 +173,7 @@
 
 /* 详情弹层（桌面 960 两栏 / 手机全屏层） */
 .opp-detail-overlay { position: fixed; inset: 0; background: rgba(4, 8, 16, 0.62); display: flex; align-items: flex-start; justify-content: center; padding: 32px 16px; z-index: 60; overflow: auto; }
-.opp-detail { width: min(960px, 100%); background: var(--panel-bg); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--sp-5) var(--sp-6); }
+.opp-detail { width: min(960px, 100%); background: var(--bg-2); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--sp-5) var(--sp-6); }
 .opp-detail-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .opp-detail-head h2 { font-size: 15px; margin: 0; }
 .opp-detail-checks-title { margin: var(--sp-4) 0 var(--sp-1); }
@@ -174,17 +194,17 @@
 .req { color: var(--down); margin-left: 2px; }
 .opp-detail-actions { display: flex; gap: var(--sp-2); justify-content: flex-end; margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
 
-/* 事件合约页：四档梯子 */
+/* 事件合约页：四档梯子（状态可读：候选=amber 边，已下单=绿边由 badge 表达） */
 .opp-ladder { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); margin: var(--sp-4) 0; }
-.opp-tier { background: var(--panel-bg); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--sp-4); display: flex; flex-direction: column; min-height: 180px; }
-.opp-tier.candidate { border-color: var(--line-2); }
+.opp-tier { background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--sp-4); display: flex; flex-direction: column; min-height: 240px; }
+.opp-tier.candidate { border-color: var(--amber); }
 .opp-tier header { display: flex; align-items: center; justify-content: space-between; }
 .opp-tier header strong { font-size: 14px; }
 .opp-tier-state { font-size: 11px; font-family: var(--mono); color: var(--text-2); }
 .opp-tier-state.up { color: var(--up); }
 .opp-tier-trigger { font-size: 11px; margin: 4px 0; }
 .opp-tier-body { font-size: 12px; color: var(--text-1); display: flex; flex-direction: column; gap: 6px; flex: 1; }
-.opp-tier-taken { margin-top: auto; font-size: 11px; color: var(--text-2); }
+.opp-tier-taken { margin-top: auto; padding-top: var(--sp-3); border-top: 1px solid var(--line); font-size: 11px; color: var(--text-2); }
 .opp-quote-form { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-1); }
 .opp-quote-form label { display: flex; flex-direction: column; gap: 3px; }
 .opp-quote-form input { height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--text); font-family: var(--mono); }
