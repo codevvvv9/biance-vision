@@ -184,6 +184,7 @@
     "tableInManual": "View in playbook",
     "today": "Today's orders & settlement",
     "todayEmpty": "No orders today",
+    "gateHint": "Copy the stake/payout from the app confirm page; order only if breakeven ≤ cap",
     "quoteLinked": "In progress",
     "confirmSettle": "Record the real settlement from the app",
     "footer": "Values computed by the playbook rules. Not investment advice.",

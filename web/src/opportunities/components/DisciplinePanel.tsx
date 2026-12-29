@@ -1,8 +1,19 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { INTERVAL_MS } from 'biance-vision-brooks'
 import type { Interval } from 'biance-vision-brooks'
+import { useTicker } from '../../hooks/useTicker'
 import { fmtDateTime } from '../../utils'
 import type { OpportunityDisciplineCount, OpportunityMonitorSeries } from '../../types'
+
+/** 距下一根收盘的相对倒计时（原型形态：03:40 / 1:20:05，非绝对时间戳） */
+function fmtCountdown(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(s / 3600)
+  const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0')
+  const sec = String(s % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${m}:${sec}` : `${m}:${sec}`
+}
 
 const EVENT_TIER_LABELS: Record<string, string> = { '10m': '10m', '30m': '30m', '1h': '1h', '1d': '1d' }
 
@@ -10,6 +21,30 @@ function nextClose(series: OpportunityMonitorSeries[], interval: string): number
   const row = series.find((s) => s.interval === interval && s.openTime !== null)
   if (!row || row.openTime === null) return null
   return row.openTime + (INTERVAL_MS[interval as Interval] ?? 0)
+}
+
+/** 下一根收盘：每秒自调度刷新相对倒计时（useTicker，页面隐藏时自动暂停） */
+function NextClosePanel({ series }: { series: OpportunityMonitorSeries[] }): JSX.Element {
+  const { t } = useTranslation()
+  const [, setTick] = useState(0)
+  useTicker(() => setTick((n) => n + 1), 1000)
+  return (
+    <section className="opp-side-panel" aria-label={t('opportunities:sidebar.nextClose')}>
+      <h2>{t('opportunities:sidebar.nextClose')}</h2>
+      <ul className="opp-side-list mono">
+        {['5m', '15m', '1h', '4h', '1d'].map((interval) => {
+          const ts = nextClose(series, interval)
+          const horizonKey = interval === '5m' ? '10m' : interval === '15m' ? '30m' : interval
+          return (
+            <li key={interval}>
+              <span>{interval} · {t(`opportunities:drawer.horizon.${horizonKey}`)}</span>
+              <span className="opp-nextclose">{ts ? fmtCountdown(ts - Date.now()) : '—'}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
 }
 
 export interface DisciplinePanelProps {
@@ -49,15 +84,7 @@ export function DisciplinePanel({ discipline, monitor, paused, symbol }: Discipl
         <p className="muted">{t('opportunities:sidebar.lossStop', { loss: 0 })}</p>
       </section>
 
-      <section className="opp-side-panel" aria-label={t('opportunities:sidebar.nextClose')}>
-        <h2>{t('opportunities:sidebar.nextClose')}</h2>
-        <ul className="opp-side-list mono">
-          {['5m', '15m', '1h', '4h', '1d'].map((interval) => {
-            const ts = nextClose(monitor.series, interval)
-            return <li key={interval}>{interval} · {ts ? fmtDateTime(ts) : '—'}</li>
-          })}
-        </ul>
-      </section>
+      <NextClosePanel series={monitor.series} />
 
       <section className="opp-side-panel" aria-label={t('opportunities:sidebar.monitor')}>
         <h2>{t('opportunities:sidebar.monitor')}</h2>

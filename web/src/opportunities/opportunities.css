@@ -126,7 +126,9 @@
 .opp-sidebar { display: flex; flex-direction: column; gap: var(--sp-4); }
 .opp-side-panel { background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--sp-4); }
 .opp-side-panel h2 { font-size: 13px; margin: 0 0 var(--sp-2); color: var(--text-1); }
-.opp-side-list { list-style: none; margin: 0 0 8px; padding: 0; font-size: 12px; color: var(--text-2); display: flex; flex-direction: column; gap: 3px; }
+.opp-side-list { list-style: none; margin: 0 0 8px; padding: 0; font-size: 12px; color: var(--text-2); display: flex; flex-direction: column; gap: var(--sp-1); }
+.opp-side-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.opp-nextclose { font-variant-numeric: tabular-nums; color: var(--text-1); }
 .opp-side-list li.locked { color: var(--text-1); }
 .opp-lock { margin-left: 6px; color: var(--amber); font-size: 11px; }
 .opp-slots { display: flex; gap: 4px; margin-bottom: 8px; }
@@ -202,10 +204,30 @@
 .opp-tier header strong { font-size: 14px; }
 .opp-tier-state { font-size: 11px; font-family: var(--mono); color: var(--text-2); }
 .opp-tier-state.up { color: var(--up); }
-.opp-tier-trigger { font-size: 11px; margin: 4px 0; }
+.opp-tier-trigger { font-size: 11px; margin: var(--sp-1) 0; min-height: 36px; line-height: 1.6; }
+.opp-tier-trigger.is-live { color: var(--up); }
+.opp-tier-lock { margin-left: auto; margin-right: var(--sp-2); font-size: 13px; color: var(--amber); font-variant-numeric: tabular-nums; }
 .opp-tier-body { font-size: 12px; color: var(--text-1); display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .opp-tier-taken { margin-top: auto; padding-top: var(--sp-3); border-top: 1px solid var(--line); font-size: 11px; color: var(--text-2); }
 .opp-quote-form { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-1); }
+/* 候选档保本门槛框（原型 gatebox）与今日结算行 */
+.opp-tier-gatebox {
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--bg-2); padding: var(--sp-2) var(--sp-3);
+  display: flex; flex-direction: column; gap: var(--sp-2);
+}
+.opp-tier-gatehead { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: 12px; font-weight: 600; color: var(--text-1); }
+.opp-tier-gatehead .is-pass { color: var(--up); }
+.opp-tier-gatehead .is-fail { color: var(--down); }
+.opp-tier-gatehead .st { margin-left: auto; font-family: var(--mono); font-size: 11px; }
+.opp-tier-gatehead .st.pass { color: var(--up); }
+.opp-tier-gatehead .st.fail { color: var(--down); }
+.opp-tier-gatehead .st.pending_input { color: var(--amber); }
+.opp-tier-gatebox .opp-amount-inputs input { width: 100%; }
+.opp-tier-gatenote { margin: 0; font-size: 11px; color: var(--text-3); }
+.opp-today-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.opp-today-live { color: var(--up); }
+.opp-today-record { min-height: 24px; padding: 2px 10px; font-size: 11px; }
 .opp-quote-form label { display: flex; flex-direction: column; gap: 3px; }
 .opp-quote-form input { height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--bg-1); color: var(--text); font-family: var(--mono); }
 .opp-mapping, .opp-today { margin: var(--sp-6) 0; }

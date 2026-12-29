@@ -184,6 +184,7 @@
     "tableInManual": "在手册中查看",
     "today": "今日下单与结算",
     "todayEmpty": "今天还没有下单记录",
+    "gateHint": "在 App 确认页抄录付出/到账，保本胜率 ≤ 上限才可下单",
     "quoteLinked": "进行中",
     "confirmSettle": "补录 App 里的真实结算",
     "footer": "数值由规则卡计算，不构成投资建议",

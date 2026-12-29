@@ -184,6 +184,7 @@
     "tableInManual": "在手冊中檢視",
     "today": "今日下單與結算",
     "todayEmpty": "今天還沒有下單記錄",
+    "gateHint": "在 App 確認頁抄錄付出/到帳，保本勝率 ≤ 上限才可下單",
     "quoteLinked": "進行中",
     "confirmSettle": "補錄 App 裡的真實結算",
     "footer": "數值由規則卡計算，不構成投資建議",

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { OPPORTUNITY_PATH, PLAYBOOKS } from 'biance-vision-brooks'
+import { judgeBreakeven, OPPORTUNITY_PATH, PLAYBOOKS } from 'biance-vision-brooks'
 import type { Opportunity } from 'biance-vision-brooks'
 import { api } from '../api'
 import PlaybookDrawer from './PlaybookDrawer'
@@ -21,6 +21,61 @@ function mappingRows(): { interval: string; kinds: string; higher: string; horiz
     horizon: rule.horizon,
     key: rule.id,
   }))
+}
+
+/** 候选档锁定窗口倒计时（amber mono，对齐原型档卡头 ⏱ 01:24） */
+function TierLockCountdown({ expiresAt }: { expiresAt: number | null }): JSX.Element | null {
+  const [, setTick] = useState(0)
+  useTicker(() => setTick((n) => n + 1), 1000, { enabled: expiresAt !== null })
+  if (expiresAt === null) return null
+  const remaining = expiresAt - Date.now()
+  if (remaining <= 0) return null
+  return <span className="opp-tier-lock mono">{fmtDuration(remaining)}</span>
+}
+
+function fmtDuration(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** 候选档保本门槛框（原型 gatebox）：付出/到账就地输入，judgeBreakeven 唯一公式实时出结果 */
+function TierGateBox({ stake, payout, onStake, onPayout, maxRate, testId }: {
+  stake: number | null
+  payout: number | null
+  onStake: (v: number | null) => void
+  onPayout: (v: number | null) => void
+  maxRate: number
+  testId: string
+}): JSX.Element {
+  const { t } = useTranslation()
+  const result = judgeBreakeven(stake, payout, maxRate)
+  const statusText = result.status === 'pass'
+    ? t('opportunities:gates.pass')
+    : result.status === 'fail' ? t('opportunities:gates.fail') : t('opportunities:gates.pendingInput')
+  return (
+    <div className="opp-tier-gatebox" data-testid={testId}>
+      <p className="opp-tier-gatehead">
+        <span>{t('opportunities:gates.threshold', { pct: Math.round(maxRate * 100) })}</span>
+        {result.rate !== null && (
+          <span className={`mono ${result.status === 'pass' ? 'is-pass' : 'is-fail'}`}>= {(result.rate * 100).toFixed(1)}%</span>
+        )}
+        <span className={`st ${result.status}`}>{statusText}</span>
+      </p>
+      <div className="opp-amount-inputs">
+        <label>
+          <span className="opp-req-line">{t('opportunities:gates.stake')}<span aria-hidden="true" className="req">*</span></span>
+          <input inputMode="decimal" value={stake === null ? '' : String(stake)}
+            onChange={(e) => onStake(e.target.value.trim() === '' ? null : Number(e.target.value))} />
+        </label>
+        <label>
+          <span className="opp-req-line">{t('opportunities:gates.payout')}<span aria-hidden="true" className="req">*</span></span>
+          <input inputMode="decimal" value={payout === null ? '' : String(payout)}
+            onChange={(e) => onPayout(e.target.value.trim() === '' ? null : Number(e.target.value))} />
+        </label>
+      </div>
+      <p className="opp-tier-gatenote">{t('opportunities:eventPage.gateHint')}</p>
+    </div>
+  )
 }
 
 function triggerText(t: (k: string, o?: Record<string, unknown>) => string, horizon: string): string {
@@ -119,6 +174,9 @@ export default function EventContractsPage(): JSX.Element {
   const [error, setError] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [quoteFor, setQuoteFor] = useState<string | null>(null)
+  const [recordFor, setRecordFor] = useState<string | null>(null)
+  const [tierStake, setTierStake] = useState<Record<string, number | null>>({})
+  const [tierPayout, setTierPayout] = useState<Record<string, number | null>>({})
   const [loading, setLoading] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
 
@@ -141,17 +199,22 @@ export default function EventContractsPage(): JSX.Element {
   useEffect(() => { if (lastOpportunity) void reload() }, [lastOpportunity, reload])
   useTicker(() => { void reload() }, 40_000)
 
-  const takeOrder = async (tier: OpportunityLadderTier): Promise<void> => {
+  /** 梯子就地动作（原型：候选档内直接下单/放弃；下单带已录入的保本证据） */
+  const act = async (tier: OpportunityLadderTier, action: 'taken' | 'passed'): Promise<void> => {
     if (!tier.opportunity) return
     setBusy(true)
     try {
+      const body: Record<string, unknown> = { action }
+      const stake = tierStake[tier.opportunity.id] ?? null
+      const payout = tierPayout[tier.opportunity.id] ?? null
+      if (action === 'taken' && stake !== null && payout !== null) { body.stake = stake; body.totalPayout = payout }
       await api(OPPORTUNITY_PATH + '/' + encodeURIComponent(tier.opportunity.id) + '/actions', {
-        method: 'POST', body: JSON.stringify({ action: 'taken' }),
+        method: 'POST', body: JSON.stringify(body),
       })
-      setQuoteFor(tier.opportunity.id)
+      if (action === 'taken') setQuoteFor(tier.opportunity.id)
       await reload()
     } catch (e) {
-      setError((e as { code?: number }).code ?? 500)
+      setError(typeof e === 'object' && e !== null && 'code' in e && typeof e.code === 'number' ? e.code : 500)
     } finally {
       setBusy(false)
     }
@@ -185,16 +248,40 @@ export default function EventContractsPage(): JSX.Element {
             <article key={tier.horizon} className={`opp-tier ${candidate ? 'candidate' : 'watch'}`} data-testid={`opp-tier-${tier.horizon}`} data-status={tier.status}>
               <header>
                 <strong>{tier.horizon}</strong>
+                <TierLockCountdown expiresAt={candidate?.expiresAt ?? null} />
                 <span className={`opp-tier-state ${candidate ? 'up' : ''}`}>{candidate ? t('opportunities:eventPage.candidate') : t('opportunities:eventPage.watch')}</span>
               </header>
-              <p className="opp-tier-trigger muted">{t('opportunities:eventPage.tierTrigger', { source: triggerText(t, tier.horizon) })}</p>
+              {candidate ? (
+                <p className="opp-tier-trigger is-live">
+                  ✓ {candidate.kind} {candidate.report.outcome?.side ?? ''} · {t('opportunities:card.closedAt', { time: fmtDateTime(candidate.closeTime) })}
+                </p>
+              ) : (
+                <p className="opp-tier-trigger muted">{t('opportunities:eventPage.tierTrigger', { source: triggerText(t, tier.horizon) })}</p>
+              )}
               {candidate ? (
                 <div className="opp-tier-body">
                   <p><span className={`opp-side ${candidate.report.outcome?.side === 'Higher' ? 'up' : 'down'}`}>{candidate.report.outcome?.side}</span> · {candidate.symbol} · {candidate.interval} {candidate.kind}</p>
                   <p className="mono">{fmtDateTime(candidate.closeTime)}</p>
+                  {candidate.status !== 'taken' && !locked && (
+                    <TierGateBox
+                      testId={`tier-gatebox-${tier.horizon}`}
+                      stake={tierStake[candidate.id] ?? null}
+                      payout={tierPayout[candidate.id] ?? null}
+                      onStake={(v) => setTierStake((m) => ({ ...m, [candidate.id]: v }))}
+                      onPayout={(v) => setTierPayout((m) => ({ ...m, [candidate.id]: v }))}
+                      maxRate={EVENT_PLAYBOOK.breakevenMaxRate ?? 0.58}
+                    />
+                  )}
                   {locked || candidate.status === 'taken'
                     ? <p className="opp-card-taken" data-testid={`tier-locked-${tier.horizon}`}>{t('opportunities:eventPage.locked')}</p>
-                    : <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void takeOrder(tier)}>{t('opportunities:eventPage.placeOrder')}</button>}
+                    : (
+                      <div className="opp-card-actions">
+                        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void act(tier, 'taken')}>
+                          {t('opportunities:card.takeOrder', { side: candidate.report.outcome?.side ?? '' })}
+                        </button>
+                        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void act(tier, 'passed')}>{t('opportunities:card.giveUp')}</button>
+                      </div>
+                    )}
                   {quoteFor === candidate.id && candidate.status === 'taken' && (
                     <QuoteForm opportunity={candidate} onDone={() => { setQuoteFor(null); void reload() }} onError={setError} onCancel={() => setQuoteFor(null)} />
                   )}
@@ -250,13 +337,34 @@ export default function EventContractsPage(): JSX.Element {
             {today.map((o) => (
               <tr key={o.id}>
                 <td className="mono">{fmtDateTime(o.closeTime)}</td>
-                <td className="mono">{o.report.outcome?.horizon ?? '—'}</td>
+                <td className="mono">{o.report.outcome?.horizon ?? '—'} · {o.symbol}</td>
                 <td>{o.interval} {o.kind}</td>
-                <td>{t('opportunities:eventPage.quoteLinked')} · {o.status}</td>
+                <td>
+                  <div className="opp-today-row">
+                    <span className="opp-today-live">{t('opportunities:eventPage.quoteLinked')}</span>
+                    {o.status === 'taken' && (
+                      <button type="button" className="btn btn-ghost opp-today-record" onClick={() => setRecordFor(o.id)}>
+                        {t('opportunities:eventPage.confirmSettle')}
+                      </button>
+                    )}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
+        {recordFor !== null && (() => {
+          const target = today.find((o) => o.id === recordFor)
+          if (!target) return null
+          return (
+            <QuoteForm
+              opportunity={target}
+              onDone={() => { setRecordFor(null); void reload() }}
+              onError={setError}
+              onCancel={() => setRecordFor(null)}
+            />
+          )
+        })()}
         <p className="opp-card-disclaimer">{t('opportunities:eventPage.footer')}</p>
       </section>
     </section>
