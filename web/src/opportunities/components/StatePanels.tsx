@@ -16,13 +16,14 @@ export function OppSkeleton({ slow }: { slow: boolean }): JSX.Element {
   )
 }
 
-export function OppEmpty({ onViewRejected, nextClose }: { onViewRejected: () => void; nextClose: number | null }): JSX.Element {
+export function OppEmpty({ onViewRejected, onOpenSettings, nextClose }: { onViewRejected: () => void; onOpenSettings: () => void; nextClose: number | null }): JSX.Element {
   const { t } = useTranslation()
   return (
     <div className="opp-empty" role="status" data-testid="opp-empty">
       <p className="opp-empty-title">{t('opportunities:states.emptyTitle')}</p>
       <p className="muted">{t('opportunities:states.emptyBody')}</p>
       {nextClose !== null && <p className="mono">{fmtDateTime(nextClose)}</p>}
+      <button type="button" className="btn btn-primary" onClick={onOpenSettings}>{t('opportunities:states.emptyCta')}</button>
       <button type="button" className="btn btn-ghost" onClick={onViewRejected}>{t('opportunities:states.viewRejected')}</button>
       <p className="opp-card-disclaimer">{t('opportunities:eventPage.footer')}</p>
     </div>

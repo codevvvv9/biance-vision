@@ -114,7 +114,11 @@ export default function OpportunitiesPage(): JSX.Element {
             : state.loading
               ? <OppSkeleton slow={state.slow} />
               : list.length === 0 && filters.statusTab === 'actionable'
-                ? <OppEmpty onViewRejected={() => setFilters((f) => ({ ...f, statusTab: 'rejected' }))} nextClose={nextClose5m} />
+                ? <OppEmpty
+                    onViewRejected={() => setFilters((f) => ({ ...f, statusTab: 'rejected' }))}
+                    onOpenSettings={() => setDrawerOpen(true)}
+                    nextClose={nextClose5m}
+                  />
                 : filters.statusTab === 'rejected'
                   ? (
                     <ul className="opp-rejected-list" data-testid="opp-rejected-list">

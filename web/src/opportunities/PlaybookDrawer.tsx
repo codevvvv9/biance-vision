@@ -107,6 +107,7 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
   const [summary, setSummary] = useState('')
   const [saving, setSaving] = useState(false)
   const [resetting, setResetting] = useState(false)
+  const [step, setStep] = useState<1 | 2 | 3>(1)
 
   useLayerFocus(rootRef, open, true, onClose)
 
@@ -228,6 +229,38 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
     return found
   }
 
+  /** 向导分步：Step1 是交易对与持仓 K 线数（渲染在信号区），Step2 是其余可编辑字段，Step3 摘要+保存 */
+  const stepFields = (s: 1 | 2 | 3): FieldKey[] =>
+    s === 1
+      ? visibleFields.filter((field) => field === 'symbols' || field === 'hold')
+      : s === 2
+        ? visibleFields.filter((field) => field !== 'symbols' && field !== 'hold')
+        : []
+
+  const goNext = (): void => {
+    if (!draft) return
+    const found: Partial<Record<FieldKey, string>> = {}
+    for (const field of stepFields(step)) {
+      const message = fieldError(field, draft)
+      if (message) found[field] = message
+    }
+    if (Object.keys(found).length > 0) {
+      setErrors((prev) => ({ ...prev, ...found }))
+      setSummary(t('opportunities:drawer.error.summary', { count: Object.keys(found).length }))
+      focusFirstError(found)
+      return
+    }
+    setSummary('')
+    setNotice('')
+    setStep((s) => (s === 2 ? 3 : 2))
+  }
+
+  const goBack = (): void => {
+    setSummary('')
+    setNotice('')
+    setStep((s) => (s === 3 ? 2 : 1))
+  }
+
   const focusFirstError = (found: Partial<Record<FieldKey, string>>): void => {
     const first = visibleFields.find((field) => found[field])
     if (!first) return
@@ -241,6 +274,7 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
     setErrors({})
     setNotice('')
     setSummary('')
+    setStep(1)
   }
 
   const onSave = async (): Promise<void> => {
@@ -380,6 +414,22 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
           <button type="button" className="pbd-close" aria-label={t('opportunities:drawer.close')} onClick={onClose}>✕</button>
         </header>
 
+        <nav className="pbd-steps" aria-label={t('opportunities:drawer.stepsLabel')}>
+          {[1, 2, 3].map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={`pbd-step${step === n ? ' is-active' : ''}${step > n ? ' is-done' : ''}`}
+              aria-current={step === n ? 'step' : undefined}
+              onClick={() => { if (step > n) goBack() }}
+              disabled={step < n}
+            >
+              <span className="pbd-stepnum" aria-hidden="true">{step > n ? '✓' : n}</span>
+              <span className="pbd-steplabel">{t(`opportunities:drawer.step${n}Title`)}</span>
+            </button>
+          ))}
+        </nav>
+
         <div className="pbd-tabs" role="tablist" aria-label={t('opportunities:drawer.title')}>
           {PLAYBOOK_IDS.map((id) => (
             <button
@@ -399,7 +449,16 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
         <div className="pbd-body" id={`pbd-panel-${active}`} role="tabpanel" aria-labelledby={`pbd-tab-${active}`}>
           {loadError && <p className="err-text" role="alert">{t('opportunities:drawer.loadFailed')}</p>}
           {!loadError && (!def || !row || !draft) && <p className="pbd-loading">{t('opportunities:drawer.loading')}</p>}
-          {!loadError && def && row && draft && (
+          {!loadError && def && row && draft && step === 1 && (
+            <p className="pbd-stepdesc">{t('opportunities:drawer.step1Desc')}</p>
+          )}
+          {!loadError && def && row && draft && step === 2 && (
+            <p className="pbd-stepdesc">{t('opportunities:drawer.step2Desc')}</p>
+          )}
+          {!loadError && def && row && draft && step === 3 && (
+            <p className="pbd-stepdesc">{t('opportunities:drawer.step3Desc')}</p>
+          )}
+          {!loadError && def && row && draft && step === 1 && (
             <>
               <section className="pbd-sect">
                 <h3>{t('opportunities:drawer.sectScope')}</h3>
@@ -468,7 +527,10 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
                   t('opportunities:drawer.holdHint', { n: def.holdBars }),
                 )}
               </section>
-
+            </>
+          )}
+          {!loadError && def && row && draft && step === 2 && (
+            <>
               <section className="pbd-sect">
                 <h3>{t('opportunities:drawer.sectVetoes')}</h3>
                 <p className="pbd-note">{t('opportunities:drawer.vetoesLead')}</p>
@@ -537,6 +599,35 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
                   <Row label={t('opportunities:drawer.fiveMOnlyTen')} value={t('opportunities:drawer.fixedOn')} tone="fixed" />
                 </ul>
               </section>
+            </>
+          )}
+          {!loadError && def && row && draft && step === 3 && (
+            <>
+              <section className="pbd-sect pbd-summary">
+                <h3>{t('opportunities:drawer.summaryTitle')}</h3>
+                <ul className="pbd-rows">
+                  <Row label={t('opportunities:drawer.symbolsLabel')} value={draft.symbols.join(' · ') || '—'} />
+                  <Row label={t('opportunities:drawer.legLabel')} value={`${draft.leg}%`} />
+                  {def.breakevenMaxRate !== null && (
+                    <Row label={t('opportunities:drawer.beLabel')} value={`${draft.breakeven}%`} />
+                  )}
+                  <Row label={t('opportunities:drawer.fundsLabel')} value={draft.funds} />
+                  <Row label={t('opportunities:drawer.stakeMinLabel')} value={`${draft.stakeMin}% – ${draft.stakeMax}%`} />
+                  <Row label={t('opportunities:drawer.maxPerDayLabel')} value={draft.maxPerDay} />
+                  <Row
+                    label={t('opportunities:drawer.windowLabel')}
+                    value={def.validity.kind === 'window'
+                      ? t('opportunities:drawer.windowFixed', { minutes: def.validity.seconds / 60 })
+                      : t('opportunities:drawer.noWindow')}
+                    tone="fixed"
+                  />
+                  <Row
+                    label={t('opportunities:drawer.enabledLabel')}
+                    value={draft.enabled ? t('opportunities:drawer.monitoringOn') : t('opportunities:drawer.monitoringOff')}
+                    tone={draft.enabled ? 'on' : 'muted'}
+                  />
+                </ul>
+              </section>
 
               <section className="pbd-sect">
                 <h3>{t('opportunities:drawer.sectReminders')}</h3>
@@ -556,12 +647,26 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
             {notice && <p className="pbd-notice" role="status">{notice}</p>}
           </div>
           <div className="pbd-actions">
-            <button type="button" className="btn btn-ghost" disabled={!row || busy} onClick={() => void onReset()}>
-              {t('opportunities:drawer.reset')}
-            </button>
-            <button type="button" className="btn btn-primary" disabled={!row || busy} onClick={() => void onSave()}>
-              {saving ? t('opportunities:drawer.saving') : t('opportunities:drawer.save')}
-            </button>
+            {step > 1 && (
+              <button type="button" className="btn btn-ghost" onClick={goBack}>
+                {t('opportunities:drawer.back')}
+              </button>
+            )}
+            {step < 3 && (
+              <button type="button" className="btn btn-primary" disabled={!row || busy} onClick={goNext}>
+                {t('opportunities:drawer.next')}
+              </button>
+            )}
+            {step === 3 && (
+              <>
+                <button type="button" className="btn btn-ghost" disabled={!row || busy} onClick={() => void onReset()}>
+                  {t('opportunities:drawer.reset')}
+                </button>
+                <button type="button" className="btn btn-primary" disabled={!row || busy} onClick={() => void onSave()}>
+                  {saving ? t('opportunities:drawer.saving') : t('opportunities:drawer.save')}
+                </button>
+              </>
+            )}
           </div>
         </footer>
       </aside>
