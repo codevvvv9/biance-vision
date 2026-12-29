@@ -183,3 +183,26 @@
   .opp-mobile-btn.secondary { background: var(--bg-2); color: var(--text-1); border-color: var(--line-2); }
   .opp-page { padding-bottom: 72px; }
 }
+
+/* 「在手册中查看」：对照表 → 手册抽屉（事件合约 tab） */
+.opp-manual-link {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-dim, rgba(233, 238, 246, 0.6));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.opp-manual-link:hover {
+  color: var(--accent-2, #00d0d8);
+}
+
+.opp-manual-link:focus-visible {
+  outline: 1px solid rgba(0, 208, 216, 0.6);
+  outline-offset: 2px;
+}

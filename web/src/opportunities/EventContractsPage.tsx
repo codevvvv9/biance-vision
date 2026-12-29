@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { OPPORTUNITY_PATH, PLAYBOOKS } from 'biance-vision-brooks'
 import type { Opportunity } from 'biance-vision-brooks'
 import { api } from '../api'
+import PlaybookDrawer from './PlaybookDrawer'
 import { useMarket } from '../market/MarketContext'
 import { useTicker } from '../hooks/useTicker'
 import { fmtDateTime } from '../utils'
@@ -119,6 +120,7 @@ export default function EventContractsPage(): JSX.Element {
   const [busy, setBusy] = useState(false)
   const [quoteFor, setQuoteFor] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [drawerOpen, setDrawerOpen] = useState(false)
 
   const reload = useCallback(async (): Promise<void> => {
     try {
@@ -216,7 +218,12 @@ export default function EventContractsPage(): JSX.Element {
       </div>
 
       <section className="opp-mapping" aria-label={t('opportunities:eventPage.table')}>
-        <h2>{t('opportunities:eventPage.table')} <a className="muted" href="#" onClick={(e) => e.preventDefault()}>{t('opportunities:eventPage.tableInManual')}</a></h2>
+        <h2>
+          {t('opportunities:eventPage.table')}{' '}
+          <button type="button" className="opp-manual-link" onClick={() => setDrawerOpen(true)}>
+            {t('opportunities:eventPage.tableInManual')}
+          </button>
+        </h2>
         <table className="opp-history-table" data-testid="opp-mapping-table">
           <thead><tr><th>{t('opportunities:eventPage.tableInterval')}</th><th>{t('opportunities:eventPage.tableKinds')}</th><th>{t('opportunities:eventPage.tableHigher')}</th><th>{t('opportunities:eventPage.tableHorizon')}</th></tr></thead>
           <tbody>
@@ -231,6 +238,8 @@ export default function EventContractsPage(): JSX.Element {
           </tbody>
         </table>
       </section>
+
+      {drawerOpen && <PlaybookDrawer open playbookId="event-contract" onClose={() => setDrawerOpen(false)} />}
 
       <section className="opp-today" aria-label={t('opportunities:eventPage.today')}>
         <h2>{t('opportunities:eventPage.today')}</h2>
