@@ -197,10 +197,10 @@ export default function OpportunitiesPage(): JSX.Element {
                               eventTakenToday={eventDiscipline?.takenToday ?? 0}
                               eventMaxPerDay={eventMax}
                               eventTiers={eventDiscipline?.tiers}
-                              eventParams={eventSettings?.params}
+                              eventParams={book.settings['event-contract']?.params}
                               perpTakenToday={perpDiscipline?.takenToday ?? 0}
                               perpMaxPerDay={perpMax}
-                              perpParams={perpSettings?.params}
+                              perpParams={book.settings.perpetual?.params}
                               onChanged={() => state.reload()}
                               onError={(code) => { setActionError(code); state.reload() }}
                               onOpenDetail={openDetail} />
