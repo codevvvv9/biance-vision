@@ -13,10 +13,12 @@
 | [perpetual.md](perpetual.md) | 永续研究 | 持仓输入、动作域、计划盈亏、费用、资金费率与仓位上限 | partial |
 | [event-contracts.md](event-contracts.md) | 事件合约 | 手动报价、EV/盈亏平衡、期限桶匹配、到期结算 | partial |
 | [trading-opportunities.md](trading-opportunities.md) | 交易机会 | 事件合约 / 永续合约两本手册、K 线收盘评估、四道闸门、下单窗口与纪律、持仓跟踪与提醒 | implemented |
+| [opportunity-playbooks-admin.md](opportunity-playbooks-admin.md) | 交易机会 | 手册入库 + admin 编辑发布：文档 Markdown 与评估配置双层一体、版本化、≤30 秒生效、能力边界锁引擎闭集 | partial |
 | [prediction.md](prediction.md) | 预测与校准 | 特征/标签、分位数 GBM、样本划分、校准与模型注册表 | partial |
 | [knowledge-rag.md](knowledge-rag.md) | 知识库与 RAG | 导入、解析、规则卡、混合检索、引用与权限 | implemented |
 | [agent-orchestration.md](agent-orchestration.md) | Agent 编排 | 查询规划、角色、流水线、预算、失败恢复与校验器 | partial |
 | [ui.md](ui.md) | UI 与交互 | 工作台布局、表单、图表联动、移动端与异常状态 | partial |
+| [kline.md](kline.md) | K 线图表 | 全站六处 K 线的 `ChartFrame` 外壳：专注浮层放大、图例行读数、价签避让、画布尺寸根治；三项后续升级待办 | partial |
 | [api-storage.md](api-storage.md) | API 与存储 | 端点清单、SSE 协议、共享 zod schema、实体与迁移 | partial |
 | [admin-security.md](admin-security.md) | Admin 与安全 | 能力配置、知识绑定、发布、密钥、授权与审计 | partial |
 | [evaluation-deployment.md](evaluation-deployment.md) | 评测与部署 | 测试集、回放、上线门槛、Docker、监控与实施顺序 | partial |
