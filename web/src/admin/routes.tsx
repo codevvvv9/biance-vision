@@ -7,6 +7,7 @@ import {
   FcParallelTasks,
   FcRadarPlot,
   FcRatings,
+  FcReadingEbook,
   FcSettings,
   FcTodoList,
   FcVip,
@@ -79,6 +80,14 @@ export const ADMIN_ROUTES: AdminRouteDef[] = [
     hintKey: "menu.evalsHint",
     icon: <FcRatings />,
     load: () => import("./AdminEvalsPage"),
+  },
+  {
+    id: "playbooks",
+    path: "playbooks",
+    labelKey: "menu.playbooks",
+    hintKey: "menu.playbooksHint",
+    icon: <FcReadingEbook />,
+    load: () => import("./AdminPlaybooksPage"),
   },
   {
     id: "queues",
