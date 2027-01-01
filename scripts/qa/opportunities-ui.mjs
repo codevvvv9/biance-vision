@@ -539,8 +539,8 @@ try {
   await page.goto(baseUrl + '/opportunities?lang=zh-CN')
   const statusLine = page.getByTestId('opp-status-line')
   await statusLine.getByText('尚未开始监控 · 保存手册后开始评估').waitFor()
-  await page.getByTestId('book-status-event').getByText('未保存').waitFor()
-  await page.getByTestId('book-status-perp').getByText('未保存').waitFor()
+  await page.getByTestId('book-status-event-contract').getByText('未保存').waitFor()
+  await page.getByTestId('book-status-perpetual').getByText('未保存').waitFor()
   await page.getByTestId('monitor-list').getByText('暂无序列').waitFor()
   record('保存状态', '纪律栏两本标「未保存」（警示色），监控面板不再假装有序列')
   listMode = 'empty'
@@ -571,15 +571,15 @@ try {
   await drawerNone.waitFor({ state: 'detached' })
   // 页面级同步（钉住 onSaved → reload）：抽屉保存后页面状态行/纪律栏立即更新，不 stale
   await page.getByTestId('opp-status-line').getByText('监控中 · 1 本手册').waitFor()
-  await page.getByTestId('book-status-event').getByText('开启').waitFor()
-  await page.getByTestId('book-status-perp').getByText('未保存').waitFor()
+  await page.getByTestId('book-status-event-contract').getByText('开启').waitFor()
+  await page.getByTestId('book-status-perpetual').getByText('未保存').waitFor()
   record('保存状态', '保存一本 → 另一本未保存提示 + 一键切换；关抽屉后页面状态行/纪律栏立即同步（不 stale）')
 
   settingsMode = 'event'
   await page.goto(baseUrl + '/opportunities?lang=zh-CN')
   await page.getByTestId('opp-status-line').getByText('监控中 · 1 本手册').waitFor()
-  await page.getByTestId('book-status-event').getByText('开启').waitFor()
-  await page.getByTestId('book-status-perp').getByText('未保存').waitFor()
+  await page.getByTestId('book-status-event-contract').getByText('开启').waitFor()
+  await page.getByTestId('book-status-perpetual').getByText('未保存').waitFor()
   record('保存状态', '只保存一本：状态行只报 1 本手册；纪律栏事件合约=开启、永续=未保存')
   await page.getByRole('button', { name: '手册设置' }).click()
   const drawerOne = page.locator('aside[aria-modal=true][aria-labelledby=pbd-title]')
