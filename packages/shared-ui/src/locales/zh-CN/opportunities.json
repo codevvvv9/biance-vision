@@ -2,6 +2,9 @@
   "placeholder": "后续任务接入：此页面正在建设中。",
   "title": "交易机会",
   "statusLine": "监控中 · {{playbooks}} 本手册 · {{symbols}} 个交易对 · 数据至 {{time}}",
+  "statusLineNotStarted": "尚未开始监控 · 保存手册后开始评估",
+  "statusLineUnknown": "监控状态未知 · 手册设置加载失败 · 数据至 {{time}}",
+  "goSave": "去保存",
   "manualSettings": "手册设置",
   "filters": {
     "playbook": "手册",
@@ -161,7 +164,8 @@
     "bookOn": "开启",
     "bookOff": "已停用",
     "channelLabel": "提醒",
-    "lossUnknown": "暂未统计"
+    "lossUnknown": "暂未统计",
+    "bookUnsaved": "未保存"
   },
   "banner": {
     "full": "事件合约今日已满 {{max}} 单：新机会只记录、不提醒，明天 00:00 恢复",
@@ -171,8 +175,11 @@
     "loading": "正在载入机会…",
     "slow": "比平时慢，行情较大或评估排队中",
     "emptyTitle": "现在没有可操作的机会",
+    "notStartedTitle": "监控还没开始",
+    "notStartedBody": "手册保存后，系统才会从下一根 K 线收盘开始评估机会",
     "emptyBody": "一天 0–3 单是正常的，空仓也是操作",
-    "emptyCta": "打开手册设置，配置你的第一本手册",
+    "emptyCtaNone": "打开手册设置，配置你的第一本手册",
+    "emptyCtaSome": "打开手册设置",
     "viewRejected": "查看今日已排除",
     "errorTitle": "机会服务暂时连不上",
     "errorBody": "行情入库正常，但评估在 {{time}} 后没有更新 · 已评估到的机会都还在",
@@ -299,7 +306,8 @@
   "actionFailed": "操作失败，请稍后再试（{{code}}）",
   "drawer": {
     "title": "交易手册",
-    "subtitle": "默认值已按手册设好，平时不用改",
+    "subtitleUnsaved": "默认值已按手册设好，点「保存」即开始监控",
+    "subtitleSaved": "已保存 · 监控中；改参数保存后从下一根 K 线收盘生效",
     "close": "关闭手册",
     "tabEvent": "事件合约手册",
     "tabPerp": "永续合约手册",
@@ -407,7 +415,14 @@
       "stakeOrder": "投入上限不能低于下限",
       "summary": "有 {{count}} 项需要修正，已定位到第一处",
       "contract": "数值未通过手册契约校验，请检查后重试"
-    }
+    },
+    "tabUnsaved": "未保存",
+    "otherBookUnsaved": "{{book}}尚未保存，还未开始监控",
+    "goSaveOther": "去保存",
+    "docView": "查看手册原文",
+    "docModalTitle": "{{name}} · 原文（管理端发布 · 只读）",
+    "docModalNote": "手册原文由管理端编辑发布；本页只读。改参数请用本抽屉的表单。",
+    "legHintGeneric": "手册默认 {{n}}%。"
   },
   "monitor": {
     "okDelay": "正常 · 延迟 {{delay}}",

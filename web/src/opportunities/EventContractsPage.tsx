@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { judgeBreakeven, OPPORTUNITY_PATH, PLAYBOOKS } from 'biance-vision-brooks'
-import type { Opportunity } from 'biance-vision-brooks'
+import type { Opportunity, PlaybookDefinition } from 'biance-vision-brooks'
 import { api } from '../api'
 import PlaybookDrawer from './PlaybookDrawer'
 import { useMarket } from '../market/MarketContext'
@@ -14,8 +14,9 @@ import { IconArrowDownRight, IconArrowUpRight, IconCandles, IconSliders } from '
 import './opportunities.css'
 import type { OpportunityLadderTier, OpportunityListResponse } from '../types'
 
+/** 兜底定义：DB 里的发布版优先（GET /playbooks），本常量只作请求失败/未发布时的回落 */
 const EVENT_PLAYBOOK = PLAYBOOKS['event-contract']
-const MAX_RATE = EVENT_PLAYBOOK.breakevenMaxRate ?? 0.58
+const FALLBACK_MAX_RATE = EVENT_PLAYBOOK.breakevenMaxRate ?? 0.58
 const DEFAULT_SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT']
 /** 每档的触发源：来自手册规则（不手写第二份） */
 const TIER_ORDER = ['10m', '30m', '1h', '1d'] as const
@@ -36,28 +37,28 @@ function TierCountdown({ expiresAt }: { expiresAt: number | null }): JSX.Element
   return <span className="opp-countdown">{fmtCountdown(remaining)}</span>
 }
 
-/** 触发源一行：按周期把规则合并成人话 */
-function triggerText(t: TFunction, horizon: string): string {
-  const rules = EVENT_PLAYBOOK.rules.filter((r) => r.horizon === horizon)
+/** 触发源一行：按周期把规则合并成人话（def = DB 发布版，未发布回落内置常量） */
+function triggerText(t: TFunction, def: PlaybookDefinition, horizon: string): string {
+  const rules = def.rules.filter((r) => r.horizon === horizon)
   const parts = rules.map((rule) => {
-    if (rule.grade === 'state') return t('opportunities:eventPage.signalsAiHold', { bars: EVENT_PLAYBOOK.holdBars })
+    if (rule.grade === 'state') return t('opportunities:eventPage.signalsAiHold', { bars: def.holdBars })
     const names = [...new Set(rule.kinds.map((k) => kindShort(t, k)))].join(' / ')
     return rule.requiresTrend ? `${t('opportunities:drawer.signalTrendPrefix')} ${names}` : `${rule.interval} ${names}`
   })
   return t('opportunities:eventPage.tierTrigger', { source: parts.join(' · ') })
 }
 
-/** 对照表：从 PLAYBOOKS['event-contract'].rules 派生，按「周期 + 是否顺势」合并成设计稿里的五行 */
-function mappingRows(t: TFunction): { key: string; signal: string; horizon: string; side: string; note: string }[] {
-  const groups = new Map<string, typeof EVENT_PLAYBOOK.rules>()
-  for (const rule of EVENT_PLAYBOOK.rules) {
+/** 对照表：从手册规则派生，按「周期 + 是否顺势」合并成设计稿里的五行 */
+function mappingRows(t: TFunction, def: PlaybookDefinition): { key: string; signal: string; horizon: string; side: string; note: string }[] {
+  const groups = new Map<string, PlaybookDefinition['rules']>()
+  for (const rule of def.rules) {
     const key = rule.grade === 'state' ? 'state' : `${rule.interval}|${rule.requiresTrend ? 'trend' : 'all'}|${rule.horizon}`
     groups.set(key, [...(groups.get(key) ?? []), rule])
   }
   return [...groups.entries()].map(([key, rules]) => {
     const first = rules[0]!
     if (first.grade === 'state') {
-      return { key, signal: t('opportunities:eventPage.mapState', { bars: EVENT_PLAYBOOK.holdBars }), horizon: horizonWord(t, first.horizon), side: t('opportunities:eventPage.mapSame'), note: t('opportunities:eventPage.mapNoteState') }
+      return { key, signal: t('opportunities:eventPage.mapState', { bars: def.holdBars }), horizon: horizonWord(t, first.horizon), side: t('opportunities:eventPage.mapSame'), note: t('opportunities:eventPage.mapNoteState') }
     }
     const kinds = [...new Set(rules.flatMap((r) => r.kinds))]
     const onlyHl = kinds.every((k) => k === 'H2' || k === 'L2') && kinds.length === 2
@@ -67,23 +68,23 @@ function mappingRows(t: TFunction): { key: string; signal: string; horizon: stri
       horizon: horizonWord(t, first.horizon),
       side: onlyHl ? t('opportunities:eventPage.mapHlSide') : t('opportunities:eventPage.mapSame'),
       note: first.interval === '5m'
-        ? t('opportunities:eventPage.mapNote5m', { max: EVENT_PLAYBOOK.legMaxPct, higher: first.higher })
+        ? t('opportunities:eventPage.mapNote5m', { max: def.legMaxPct, higher: first.higher })
         : t('opportunities:eventPage.mapNote', { higher: first.higher }),
     }
   })
 }
 
-interface GateBoxProps { stake: number | null; payout: number | null; onStake: (v: number | null) => void; onPayout: (v: number | null) => void; testId: string; disabled?: boolean }
+interface GateBoxProps { stake: number | null; payout: number | null; onStake: (v: number | null) => void; onPayout: (v: number | null) => void; testId: string; disabled?: boolean; maxRate: number }
 /** 候选档保本门槛框（设计稿 gatebox）：付出 / 到账 就地输入，judgeBreakeven 唯一公式实时出结果 */
-function TierGateBox({ stake, payout, onStake, onPayout, testId, disabled }: GateBoxProps): JSX.Element {
+function TierGateBox({ stake, payout, onStake, onPayout, testId, disabled, maxRate }: GateBoxProps): JSX.Element {
   const { t } = useTranslation()
-  const result = judgeBreakeven(stake, payout, MAX_RATE)
+  const result = judgeBreakeven(stake, payout, maxRate)
   const status = result.status === 'pass' ? 'pass' : result.status === 'fail' ? 'fail' : 'wait'
   return (
     <div className={`opp-gate ${status}`} data-testid={testId} data-gate="threshold" data-status={result.status}>
       <div className="opp-gate-top">
         <span className="opp-gate-num">4</span>
-        <span>{t('opportunities:gates.threshold', { pct: Math.round(MAX_RATE * 100) })}</span>
+        <span>{t('opportunities:gates.threshold', { pct: Math.round(maxRate * 100) })}</span>
         <span className="st">{status === 'pass' ? t('opportunities:gates.pass') : status === 'fail' ? t('opportunities:gates.overLimitShort') : t('opportunities:gates.pendingInput')}</span>
       </div>
       <div className="opp-gate-inputs">
@@ -187,17 +188,20 @@ export default function EventContractsPage(): JSX.Element {
   const [tierPayout, setTierPayout] = useState<Record<string, number | null>>({})
   const [loading, setLoading] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  /** 手册定义：DB 发布版优先（≤30 秒跟随 admin 发布），未发布/失败回落内置常量 */
+  const [eventDef, setEventDef] = useState<PlaybookDefinition>(EVENT_PLAYBOOK)
   const now = useClock()
 
   const reload = useCallback(async (): Promise<void> => {
     try {
       const ladder = await api<{ tiers: OpportunityLadderTier[] }>(`${OPPORTUNITY_PATH}/ladder?symbol=${encodeURIComponent(symbol)}`)
       const list = await api<OpportunityListResponse>(`${OPPORTUNITY_PATH}?playbook=event-contract&limit=100`)
-      const book = await api<{ settings: { playbookId: string; symbols: string[] }[] }>('/opportunities/playbooks')
+      const book = await api<{ playbooks: PlaybookDefinition[]; settings: { playbookId: string; symbols: string[] }[] }>('/opportunities/playbooks')
       setTiers([...ladder.tiers].sort((a, b) => TIER_ORDER.indexOf(a.horizon as (typeof TIER_ORDER)[number]) - TIER_ORDER.indexOf(b.horizon as (typeof TIER_ORDER)[number])))
       setToday(list.opportunities.filter((o) => o.status === 'taken' && o.symbol === symbol))
       setRejected(list.opportunities.filter((o) => o.status === 'rejected' && o.symbol === symbol))
       setSeries(list.meta.monitor.series)
+      setEventDef(book.playbooks.find((p) => p.id === 'event-contract') ?? EVENT_PLAYBOOK)
       const tracked = book.settings.find((s) => s.playbookId === 'event-contract')?.symbols
       if (tracked && tracked.length > 0) setSymbols(tracked)
       setError(null)
@@ -230,7 +234,8 @@ export default function EventContractsPage(): JSX.Element {
     }
   }
 
-  const rows = useMemo(() => mappingRows(t), [t])
+  const rows = useMemo(() => mappingRows(t, eventDef), [t, eventDef])
+  const maxRate = eventDef.breakevenMaxRate ?? FALLBACK_MAX_RATE
   const nextCloseOf = (horizon: string): string => {
     const interval = TIER_SIGNAL_INTERVAL[horizon]
     const row = series.find((s) => s.interval === interval && s.openTime !== null)
@@ -269,7 +274,7 @@ export default function EventContractsPage(): JSX.Element {
           const lastRejected = tier.lastRejected ? rejected.find((o) => o.id === tier.lastRejected!.id) ?? null : null
           const side = candidate?.report.outcome?.side ?? (candidate?.report.direction === 'bear' ? 'Lower' : 'Higher')
           const stakeOk = tierStake[candidate?.id ?? ''] != null && tierPayout[candidate?.id ?? ''] != null
-            && (tierStake[candidate!.id]! / tierPayout[candidate!.id]!) <= MAX_RATE
+            && (tierStake[candidate!.id]! / tierPayout[candidate!.id]!) <= maxRate
           return (
             <article key={tier.horizon} className={`opp-tier${candidate && !locked ? ' cand' : ''}${candidate && isState && !locked ? ' hold' : ''}`}
               data-testid={`opp-tier-${tier.horizon}`} data-status={candidate ? 'candidate' : 'watch'}>
@@ -278,7 +283,7 @@ export default function EventContractsPage(): JSX.Element {
                 {candidate && !locked && <TierCountdown expiresAt={candidate.expiresAt} />}
                 {isState && <span className="opp-tag">{t('opportunities:eventPage.stateTag')}</span>}
               </h2>
-              <p className="src">{triggerText(t, tier.horizon)}</p>
+              <p className="src">{triggerText(t, eventDef, tier.horizon)}</p>
               {candidate && !locked ? (
                 <>
                   <div className="opp-stance">
@@ -293,7 +298,7 @@ export default function EventContractsPage(): JSX.Element {
                     {t('opportunities:card.stakeRangeShort', { ratio: fmtPct(candidate.report.legRatio.ratio, 0) })}
                   </p>
                   <div className="gatebox">
-                    <TierGateBox testId={`tier-gatebox-${tier.horizon}`} stake={tierStake[candidate.id] ?? null} payout={tierPayout[candidate.id] ?? null}
+                    <TierGateBox testId={`tier-gatebox-${tier.horizon}`} maxRate={maxRate} stake={tierStake[candidate.id] ?? null} payout={tierPayout[candidate.id] ?? null}
                       onStake={(v) => setTierStake((m) => ({ ...m, [candidate.id]: v }))} onPayout={(v) => setTierPayout((m) => ({ ...m, [candidate.id]: v }))} />
                     <button type="button" className={`btn btn-lg btn-wide ${side === 'Higher' ? 'btn-long' : 'btn-short'}`} disabled={busy || !stakeOk} data-testid={`tier-order-${tier.horizon}`} onClick={() => void act(tier, 'taken')}>
                       {t('opportunities:eventPage.placeOrder')} {side}
@@ -309,14 +314,14 @@ export default function EventContractsPage(): JSX.Element {
                   <div className="opp-stance"><span className="opp-dir flat">{t('opportunities:eventPage.watch')}</span></div>
                   <p className="ev">
                     {isState
-                      ? t('opportunities:eventPage.stateNotHold', { bars: EVENT_PLAYBOOK.holdBars })
+                      ? t('opportunities:eventPage.stateNotHold', { bars: eventDef.holdBars })
                       : t('opportunities:eventPage.watchNextClose', { interval: TIER_SIGNAL_INTERVAL[tier.horizon], time: nextCloseOf(tier.horizon) })}
                     {lastRejected && <><br />{t('opportunities:eventPage.watchLastRejected', { time: fmtClock(lastRejected.closeTime), signal: `${lastRejected.interval} ${kindLabel(t, lastRejected.report.kind)}`, reason: rejectReason(t, lastRejected) })}</>}
                     {tier.lastRejected && !lastRejected && <><br />{t('opportunities:eventPage.watchLastRejectedKind', { kind: kindLabel(t, tier.lastRejected.kind as Opportunity['kind']) })}</>}
                   </p>
                   <div className="gatebox">
                     <div className="opp-gate skip" data-gate="threshold" data-status="skipped">
-                      <div className="opp-gate-top"><span className="opp-gate-num">4</span><span>{t('opportunities:gates.threshold', { pct: Math.round(MAX_RATE * 100) })}</span><span className="st">{t('opportunities:eventPage.noCandidate')}</span></div>
+                      <div className="opp-gate-top"><span className="opp-gate-num">4</span><span>{t('opportunities:gates.threshold', { pct: Math.round(maxRate * 100) })}</span><span className="st">{t('opportunities:eventPage.noCandidate')}</span></div>
                       <div className="opp-gate-detail">{t('opportunities:eventPage.gatePlaceholder')}</div>
                     </div>
                   </div>

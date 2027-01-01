@@ -2,6 +2,9 @@
   "placeholder": "Coming soon: this page is under construction.",
   "title": "Trading Opportunities",
   "statusLine": "Monitoring · {{playbooks}} playbooks · {{symbols}} symbols · data as of {{time}}",
+  "statusLineNotStarted": "Not monitoring yet · save a playbook to start",
+  "statusLineUnknown": "Monitoring status unknown · playbook settings failed to load · data as of {{time}}",
+  "goSave": "Save now",
   "manualSettings": "Playbook settings",
   "filters": {
     "playbook": "Playbook",
@@ -161,7 +164,8 @@
     "bookOn": "On",
     "bookOff": "Off",
     "channelLabel": "Alerts",
-    "lossUnknown": "not tracked yet"
+    "lossUnknown": "not tracked yet",
+    "bookUnsaved": "Not saved"
   },
   "banner": {
     "full": "Event contracts reached the {{max}}-order daily cap: new opportunities are recorded only, resumes at 00:00",
@@ -171,8 +175,11 @@
     "loading": "Loading opportunities…",
     "slow": "Slower than usual — heavy market or evaluation backlog",
     "emptyTitle": "No actionable opportunities right now",
+    "notStartedTitle": "Monitoring hasn't started",
+    "notStartedBody": "The system only evaluates once a playbook is saved, starting from the next candle close",
     "emptyBody": "0–3 orders a day is normal; staying flat is also a decision",
-    "emptyCta": "Open playbook settings to set up your first playbook",
+    "emptyCtaNone": "Open playbook settings to set up your first playbook",
+    "emptyCtaSome": "Open playbook settings",
     "viewRejected": "View today's excluded",
     "errorTitle": "Opportunity service is unreachable",
     "errorBody": "Market data is fine, but no evaluation update after {{time}} · evaluated opportunities are kept",
@@ -299,7 +306,8 @@
   "actionFailed": "Action failed, try again later ({{code}})",
   "drawer": {
     "title": "Trading Playbook",
-    "subtitle": "Defaults are set by the playbook; rarely needs changing",
+    "subtitleUnsaved": "Defaults are set by the playbook; press Save to start monitoring",
+    "subtitleSaved": "Saved · monitoring; changes take effect from the next candle close after saving",
     "close": "Close playbook",
     "tabEvent": "Event contracts",
     "tabPerp": "Perpetual futures",
@@ -407,7 +415,14 @@
       "stakeOrder": "Upper bound cannot be below the lower bound",
       "summary": "{{count}} items need fixing; jumped to the first one",
       "contract": "Values failed the playbook contract check; review and retry"
-    }
+    },
+    "tabUnsaved": "Not saved",
+    "otherBookUnsaved": "{{book}} isn't saved yet and isn't being monitored",
+    "goSaveOther": "Go save it",
+    "docView": "View playbook document",
+    "docModalTitle": "{{name}} · document (published, read-only)",
+    "docModalNote": "The playbook document is authored and published by admins; this view is read-only. Use the form in this drawer to change your parameters.",
+    "legHintGeneric": "Playbook default {{n}}%."
   },
   "monitor": {
     "okDelay": "OK · {{delay}} delay",

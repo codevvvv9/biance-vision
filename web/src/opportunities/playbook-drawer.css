@@ -174,6 +174,10 @@
 
 .pbd-tab {
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
   padding: var(--sp-2) var(--sp-4);
   font-size: 13px;
   font-weight: 500;
@@ -191,6 +195,22 @@
   background: var(--cyan);
   color: var(--on-accent);
   font-weight: 600;
+}
+
+/* tab「未保存」徽标：未保存 = 还未开始监控（spec 保存状态可视化） */
+.pbd-flag {
+  flex: none;
+  padding: 0 var(--sp-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.pbd-tab[aria-selected='true'] .pbd-flag {
+  background: var(--on-accent);
+  color: var(--amber);
 }
 
 /* ---- 正文 ---- */
@@ -449,6 +469,29 @@ p.pbd-summary {
   color: var(--up);
 }
 
+/* 「另一本尚未保存」提示：琥珀色 + 行内「去保存」链接按钮 */
+.pbd-notice.is-hint {
+  color: var(--amber);
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.pbd-link {
+  flex: none;
+  padding: 0;
+  font-size: 12px;
+  font-family: var(--sans);
+  white-space: nowrap;
+  color: var(--amber);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--amber);
+  cursor: pointer;
+}
+
+.pbd-link:hover { color: var(--text); border-bottom-color: var(--text); }
+
 .pbd-actions {
   display: flex;
   gap: var(--sp-2);
@@ -489,4 +532,49 @@ p.pbd-summary {
 
 @media (prefers-reduced-motion: reduce) {
   .pbd .btn { transition: none; }
+}
+
+/* 查看手册原文弹层（管理端发布 · 只读；排版与用户端 MiniMarkdown 一致） */
+.pbd-doc {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  margin: auto;
+  width: min(760px, 94vw);
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-float);
+}
+
+.pbd-doc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.pbd-doc-head h2 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0;
+}
+
+.pbd-doc-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--sp-4) var(--sp-5);
+}
+
+.pbd-doc-foot {
+  border-top: 1px solid var(--line);
+  padding: var(--sp-3) var(--sp-5);
+  font-size: 12px;
+  color: var(--text-2);
 }

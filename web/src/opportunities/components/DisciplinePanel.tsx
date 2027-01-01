@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { INTERVAL_MS } from 'biance-vision-brooks'
 import type { Interval } from 'biance-vision-brooks'
@@ -63,13 +64,20 @@ export interface DisciplinePanelProps {
   monitor: { checkedAt: number; series: OpportunityMonitorSeries[] }
   paused: boolean
   symbol: string | null
-  /** 两本手册是否启用（来自手册设置） */
-  enabled?: { event: boolean; perp: boolean }
+  /** 已发布手册的启用与保存状态（来自手册设置，DB 列表动态）：未保存 = 未监控，标「未保存」 */
+  books?: { id: string; name: string; enabled: boolean; saved: boolean }[]
   onOpenSettings?: () => void
 }
 
+/** 手册行状态词：未保存 → 未保存（琥珀警示）；已保存停用 → 已停用；否则 → 开启 */
+function bookStatus(t: TFunction, book: { enabled: boolean; saved: boolean } | undefined): { text: string; warn: boolean } {
+  if (!book || !book.saved) return { text: t('opportunities:sidebar.bookUnsaved'), warn: true }
+  if (!book.enabled) return { text: t('opportunities:sidebar.bookOff'), warn: true }
+  return { text: t('opportunities:sidebar.bookOn'), warn: false }
+}
+
 /** 右栏：今日纪律 / 下一根收盘 / 监控状态（设计稿 §2.3） */
-export function DisciplinePanel({ discipline, monitor, paused, symbol, enabled, onOpenSettings }: DisciplinePanelProps): JSX.Element {
+export function DisciplinePanel({ discipline, monitor, paused, symbol, books, onOpenSettings }: DisciplinePanelProps): JSX.Element {
   const { t } = useTranslation()
   const now = useClock()
   const event = discipline['event-contract']
@@ -161,14 +169,16 @@ export function DisciplinePanel({ discipline, monitor, paused, symbol, enabled, 
               ))}
             </div>
           )}
-          <div className="opp-kv opp-kv-gap">
-            <span className="k">{t('opportunities:sidebar.eventBook')}</span>
-            <span className={`v${enabled && !enabled.event ? ' warn' : ''}`}>{enabled && !enabled.event ? t('opportunities:sidebar.bookOff') : t('opportunities:sidebar.bookOn')}</span>
-          </div>
-          <div className="opp-kv">
-            <span className="k">{t('opportunities:sidebar.perpBook')}</span>
-            <span className={`v${enabled && !enabled.perp ? ' warn' : ''}`}>{enabled && !enabled.perp ? t('opportunities:sidebar.bookOff') : t('opportunities:sidebar.bookOn')}</span>
-          </div>
+          {(books ?? []).map((book, index) => (
+            <div
+              key={book.id}
+              className={`opp-kv${index === 0 ? ' opp-kv-gap' : ''}`}
+              data-testid={`book-status-${book.id}`}
+            >
+              <span className="k">{book.name}</span>
+              <span className={`v${bookStatus(t, book).warn ? ' warn' : ''}`}>{bookStatus(t, book).text}</span>
+            </div>
+          ))}
           <div className="opp-kv">
             <span className="k">{t('opportunities:sidebar.channelLabel')}</span>
             <span className="v">{t('opportunities:sidebar.channel')}</span>

@@ -21,18 +21,25 @@ export function OppSkeleton({ slow }: { slow: boolean }): JSX.Element {
   )
 }
 
-/** 空态：一句人话 + 下一步（主 CTA 进手册）+ 次操作（看已排除） */
-export function OppEmpty({ onViewRejected, onOpenSettings, nextClose }: { onViewRejected: () => void; onOpenSettings: () => void; nextClose: number | null }): JSX.Element {
+/**
+ * 空态：一句人话 + 下一步（主 CTA 进手册）+ 次操作（看已排除）。
+ * 保存状态如实呈现：0 本保存 = 监控还没开始（标题/正文/按钮都是「去保存」话术）；
+ * 已保存过 = 现空态文案，主按钮是中性的「打开手册设置」。
+ */
+export function OppEmpty({ savedCount, onViewRejected, onOpenSettings, nextClose }: { savedCount: number; onViewRejected: () => void; onOpenSettings: () => void; nextClose: number | null }): JSX.Element {
   const { t } = useTranslation()
+  const notStarted = savedCount === 0
   return (
-    <div className="opp-panel opp-empty" role="status" data-testid="opp-empty">
-      <h2>{t('opportunities:states.emptyTitle')}</h2>
-      <p>{t('opportunities:states.emptyBody')}</p>
+    <div className="opp-panel opp-empty" role="status" data-testid="opp-empty" data-saved-count={savedCount}>
+      <h2>{t(notStarted ? 'opportunities:states.notStartedTitle' : 'opportunities:states.emptyTitle')}</h2>
+      <p>{t(notStarted ? 'opportunities:states.notStartedBody' : 'opportunities:states.emptyBody')}</p>
       <p className="opp-note" style={{ marginBottom: 'var(--sp-4)' }}>
-        {nextClose !== null ? t('opportunities:states.emptyNext', { time: fmtClock(nextClose) }) : ''}
+        {!notStarted && nextClose !== null ? t('opportunities:states.emptyNext', { time: fmtClock(nextClose) }) : ''}
       </p>
       <div className="opp-actions" style={{ justifyContent: 'center', margin: 0 }}>
-        <button type="button" className="btn btn-primary" onClick={onOpenSettings}><IconSliders />{t('opportunities:states.emptyCta')}</button>
+        <button type="button" className="btn btn-primary" onClick={onOpenSettings} data-testid="opp-empty-cta">
+          <IconSliders />{t(notStarted ? 'opportunities:states.emptyCtaNone' : 'opportunities:states.emptyCtaSome')}
+        </button>
         <button type="button" className="btn" onClick={onViewRejected}>{t('opportunities:states.viewRejected')}<IconChevronRight /></button>
       </div>
     </div>

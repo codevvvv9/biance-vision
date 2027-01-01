@@ -2,6 +2,9 @@
   "placeholder": "後續任務接入：此頁面正在建設中。",
   "title": "交易機會",
   "statusLine": "監控中 · {{playbooks}} 本手冊 · {{symbols}} 個交易對 · 資料至 {{time}}",
+  "statusLineNotStarted": "尚未開始監控 · 儲存手冊後開始評估",
+  "statusLineUnknown": "監控狀態未知 · 手冊設定載入失敗 · 資料至 {{time}}",
+  "goSave": "去儲存",
   "manualSettings": "手冊設定",
   "filters": {
     "playbook": "手冊",
@@ -161,7 +164,8 @@
     "bookOn": "開啟",
     "bookOff": "已停用",
     "channelLabel": "提醒",
-    "lossUnknown": "暫未統計"
+    "lossUnknown": "暫未統計",
+    "bookUnsaved": "未儲存"
   },
   "banner": {
     "full": "事件合約今日已滿 {{max}} 單：新機會只記錄、不提醒，明天 00:00 恢復",
@@ -171,8 +175,11 @@
     "loading": "正在載入機會…",
     "slow": "比平時慢，行情較大或評估排隊中",
     "emptyTitle": "現在沒有可操作的機會",
+    "notStartedTitle": "監控還沒開始",
+    "notStartedBody": "手冊儲存後，系統才會從下一根 K 線收盤開始評估機會",
     "emptyBody": "一天 0–3 單是正常的，空倉也是操作",
-    "emptyCta": "開啟手冊設定，配置你的第一本手冊",
+    "emptyCtaNone": "開啟手冊設定，配置你的第一本手冊",
+    "emptyCtaSome": "開啟手冊設定",
     "viewRejected": "檢視今日已排除",
     "errorTitle": "機會服務暫時連不上",
     "errorBody": "行情入庫正常，但評估在 {{time}} 後沒有更新 · 已評估到的機會都還在",
@@ -299,7 +306,8 @@
   "actionFailed": "操作失敗，請稍後再試（{{code}}）",
   "drawer": {
     "title": "交易手冊",
-    "subtitle": "預設值已按手冊設好，平時不用改",
+    "subtitleUnsaved": "預設值已按手冊設好，點「儲存」即開始監控",
+    "subtitleSaved": "已儲存 · 監控中；改參數儲存後從下一根 K 線收盤生效",
     "close": "關閉手冊",
     "tabEvent": "事件合約手冊",
     "tabPerp": "永續合約手冊",
@@ -407,7 +415,14 @@
       "stakeOrder": "投入上限不能低於下限",
       "summary": "有 {{count}} 項需要修正，已定位到第一處",
       "contract": "數值未通過手冊契約校驗，請檢查後重試"
-    }
+    },
+    "tabUnsaved": "未儲存",
+    "otherBookUnsaved": "{{book}}尚未儲存，還未開始監控",
+    "goSaveOther": "去儲存",
+    "docView": "查看手冊原文",
+    "docModalTitle": "{{name}} · 原文（管理端發布 · 唯讀）",
+    "docModalNote": "手冊原文由管理端編輯發布；本頁唯讀。改參數請用本抽疊的表單。",
+    "legHintGeneric": "手冊預設 {{n}}%。"
   },
   "monitor": {
     "okDelay": "正常 · 延遲 {{delay}}",

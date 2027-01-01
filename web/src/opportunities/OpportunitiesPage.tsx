@@ -7,7 +7,7 @@ import { api } from '../api'
 import OpportunityDetail from './OpportunityDetail'
 import { useOpportunities } from './useOpportunities'
 import type { OpportunityFilters } from './useOpportunities'
-import { usePlaybookSettings } from './usePlaybookSettings'
+import { usePlaybookSettings, isSaved } from './usePlaybookSettings'
 import { OpportunityCard } from './components/OpportunityCard'
 import { DisciplinePanel } from './components/DisciplinePanel'
 import { OppSkeleton, OppEmpty, OppError, OppFullBanner } from './components/StatePanels'
@@ -33,8 +33,15 @@ export default function OpportunitiesPage(): JSX.Element {
   const [drawerOpen, setDrawerOpen] = useState(false)
   // 手册参数：仓位建议 / 风险比例 / 是否启用（只读展示；编辑走抽屉）
   const book = usePlaybookSettings(true)
-  const eventSettings = book.settings['event-contract']
-  const perpSettings = book.settings.perpetual
+  // 「已保存」= 设置行存在（isSaved 单点）：未保存的手册不在监控，状态行/纪律栏/空态必须如实呈现
+  // 手册列表动态（admin 发布 ≤30s 跟随），纪律栏手册行与保存计数都从列表派生
+  const bookRows = useMemo(() => book.bookIds.map((id) => ({
+    id,
+    name: book.definitions[id]?.name ?? id,
+    enabled: book.settings[id]?.enabled ?? true,
+    saved: isSaved(book.settings[id]),
+  })), [book.bookIds, book.definitions, book.settings])
+  const savedCount = bookRows.filter((row) => row.saved).length
 
   const eventId = searchParams.get('event')
   const eventDiscipline = state.discipline['event-contract']
@@ -76,8 +83,17 @@ export default function OpportunitiesPage(): JSX.Element {
         <div>
           <h1 className="opp-title">{t('opportunities:title')}</h1>
           <p className="opp-sub" data-testid="opp-status-line">
-            <span className={`opp-dot${state.error ? ' wait' : ''}`} aria-hidden="true" />
-            {t('opportunities:statusLine', { playbooks: 2, symbols: symbols.length, time: dataAt })}
+            <span className={`opp-dot${state.error || book.loadError ? ' wait' : ''}`} aria-hidden="true" />
+            {book.loadError
+              ? t('opportunities:statusLineUnknown', { time: dataAt })
+              : savedCount === 0
+                ? t('opportunities:statusLineNotStarted')
+                : t('opportunities:statusLine', { playbooks: savedCount, symbols: symbols.length, time: dataAt })}
+            {!book.loadError && savedCount === 0 && (
+              <button type="button" className="opp-sub-action" data-testid="opp-go-save" onClick={() => setDrawerOpen(true)}>
+                {t('opportunities:goSave')}
+              </button>
+            )}
           </p>
         </div>
         <div className="opp-head-actions">
@@ -128,7 +144,7 @@ export default function OpportunitiesPage(): JSX.Element {
             : loading
               ? <OppSkeleton slow={state.slow} />
               : filters.statusTab === 'actionable' && list.length === 0
-                ? <OppEmpty onViewRejected={() => setFilters((f) => ({ ...f, statusTab: 'rejected' }))} onOpenSettings={() => setDrawerOpen(true)} nextClose={nextClose5m} />
+                ? <OppEmpty savedCount={savedCount} onViewRejected={() => setFilters((f) => ({ ...f, statusTab: 'rejected' }))} onOpenSettings={() => setDrawerOpen(true)} nextClose={nextClose5m} />
                 : filters.statusTab === 'rejected'
                   ? (
                     <section className="opp-panel" aria-labelledby="opp-rejected-title" data-testid="opp-rejected-list">
@@ -198,12 +214,12 @@ export default function OpportunitiesPage(): JSX.Element {
           monitor={state.monitor}
           paused={paused}
           symbol={filters.symbol}
-          enabled={{ event: eventSettings?.enabled ?? true, perp: perpSettings?.enabled ?? true }}
+          books={bookRows}
           onOpenSettings={() => setDrawerOpen(true)} />
       </div>
 
       {eventId && <OpportunityDetail id={eventId} onClose={() => setSearchParams({}, { replace: true })} />}
-      {drawerOpen && <PlaybookDrawer open onClose={() => setDrawerOpen(false)} />}
+      {drawerOpen && <PlaybookDrawer open onClose={() => setDrawerOpen(false)} onSaved={() => void book.reload()} />}
 
       {/* 手机底部两颗 44px 大按钮：作用于最新一条可操作机会（跳到卡片抄录保本后下单 / 直接放弃） */}
       {primary && (

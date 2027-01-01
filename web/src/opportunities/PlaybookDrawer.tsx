@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  PLAYBOOK_IDS, PlaybookParamsSchema, PlaybookSettingsSchema,
-  type PlaybookDefinition, type PlaybookId, type PlaybookSettings,
+  PlaybookParamsSchema, PlaybookSettingsSchema,
+  type PlaybookId, type PlaybookSettings,
 } from 'biance-vision-brooks'
+import { MiniMarkdown } from '@biance/shared-ui'
 import { useLayerFocus } from '../hooks/useLayerFocus'
 import { IconBook, IconCheck, IconClose, IconRefresh } from '../components/Icons'
-import { usePlaybookSettings, type StoredSettings } from './usePlaybookSettings'
+import { usePlaybookSettings, isSaved, type StoredSettings } from './usePlaybookSettings'
 import './playbook-drawer.css'
 
 /**
@@ -93,41 +94,59 @@ export interface PlaybookDrawerProps {
   /** 打开时定位的手册 tab；缺省为事件合约 */
   playbookId?: PlaybookId
   onClose: () => void
+  /** 任一本手册保存成功后回调（抽屉设置与页面级 usePlaybookSettings 是两个实例，页面靠它同步状态行/纪律栏） */
+  onSaved?: () => void
 }
 
-export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDrawerProps): JSX.Element | null {
+export default function PlaybookDrawer({ open, playbookId, onClose, onSaved }: PlaybookDrawerProps): JSX.Element | null {
   const { t } = useTranslation()
-  const { definitions, settings, loadError, save, reset } = usePlaybookSettings(open)
+  const { bookIds, definitions, settings, loadError, save, reset } = usePlaybookSettings(open)
   const rootRef = useRef<HTMLElement>(null)
   const inputRefs = useRef<Partial<Record<FieldKey, HTMLInputElement | null>>>({})
   const chipsRef = useRef<HTMLDivElement>(null)
-  const [active, setActive] = useState<PlaybookId>(playbookId && PLAYBOOK_IDS.includes(playbookId) ? playbookId : 'event-contract')
+  const [active, setActive] = useState<PlaybookId>(playbookId ?? 'event-contract')
   const [drafts, setDrafts] = useState<Partial<Record<PlaybookId, Draft>>>({})
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({})
   const [notice, setNotice] = useState('')
+  /** 保存成功后另一本仍未保存的提示（存另一本 id；一键切换后清除） */
+  const [otherHint, setOtherHint] = useState<PlaybookId | null>(null)
   const [summary, setSummary] = useState('')
   const [saving, setSaving] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [step, setStep] = useState<1 | 2 | 3>(1)
+  const [docOpen, setDocOpen] = useState(false)
 
   useLayerFocus(rootRef, open, true, onClose)
 
   useEffect(() => {
-    if (open && playbookId && PLAYBOOK_IDS.includes(playbookId)) setActive(playbookId)
+    if (open && playbookId) setActive(playbookId)
   }, [open, playbookId])
+
+  // 手册列表是动态的：定位的 tab 不在已发布列表里时落到第一本
+  useEffect(() => {
+    if (open && bookIds.length > 0 && !bookIds.includes(active)) setActive(bookIds[0]!)
+  }, [open, bookIds, active])
 
   // 首次拿到设置时按手册回填草稿（保存/恢复默认后的服务端回值单独覆写）
   useEffect(() => {
     if (!open) return
     setDrafts((prev) => {
       const next = { ...prev }
-      for (const id of PLAYBOOK_IDS) {
+      for (const id of bookIds) {
         const row = settings[id]
         if (row && !next[id]) next[id] = draftOf(row)
       }
       return next
     })
-  }, [open, settings])
+  }, [open, bookIds, settings])
+
+  /** tab 标题：内置两本走词典；动态手册用手册名（admin 发布时命名） */
+  const tabLabel = (id: PlaybookId): string =>
+    id === 'event-contract'
+      ? t('opportunities:drawer.tabEvent')
+      : id === 'perpetual'
+        ? t('opportunities:drawer.tabPerp')
+        : definitions[id]?.name ?? id
 
   const def = definitions[active]
   const row = settings[active]
@@ -274,6 +293,7 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
     setActive(id)
     setErrors({})
     setNotice('')
+    setOtherHint(null)
     setSummary('')
     setStep(1)
   }
@@ -300,6 +320,10 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
       const saved = await save(active, gate.data)
       setDrafts((prev) => ({ ...prev, [active]: draftOf(saved) }))
       setNotice(t('opportunities:drawer.saved'))
+      // 其余手册未保存 = 还未开始监控（worker 只评估已保存的手册），如实提示并可一键切过去
+      const otherId = bookIds.find((id) => id !== active && !isSaved(settings[id])) ?? null
+      setOtherHint(otherId)
+      onSaved?.()
     } catch {
       setSummary(t('opportunities:drawer.saveFailed'))
     } finally {
@@ -413,7 +437,17 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
               <IconBook className="pbd-ico" />
               <h2 id="pbd-title">{t('opportunities:drawer.title')}</h2>
             </div>
-            <p className="pbd-sub">{t('opportunities:drawer.subtitle')}</p>
+            <p className="pbd-sub" data-testid="pbd-sub">
+              {isSaved(row) ? t('opportunities:drawer.subtitleSaved') : t('opportunities:drawer.subtitleUnsaved')}
+              {def?.docMd && (
+                <>
+                  {' · '}
+                  <button type="button" className="pbd-link" onClick={() => setDocOpen(true)}>
+                    {t('opportunities:drawer.docView')}
+                  </button>
+                </>
+              )}
+            </p>
           </div>
           <button type="button" className="pbd-close" aria-label={t('opportunities:drawer.close')} onClick={onClose}><IconClose /></button>
         </header>
@@ -435,7 +469,7 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
         </nav>
 
         <div className="pbd-tabs" role="tablist" aria-label={t('opportunities:drawer.title')}>
-          {PLAYBOOK_IDS.map((id) => (
+          {bookIds.map((id) => (
             <button
               key={id}
               type="button"
@@ -446,7 +480,8 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
               aria-controls={`pbd-panel-${id}`}
               onClick={() => switchTab(id)}
             >
-              {t(id === 'event-contract' ? 'opportunities:drawer.tabEvent' : 'opportunities:drawer.tabPerp')}
+              <span className="pbd-tablabel">{tabLabel(id)}</span>
+              {!isSaved(settings[id]) && <span className="pbd-flag">{t('opportunities:drawer.tabUnsaved')}</span>}
             </button>
           ))}
         </div>
@@ -547,10 +582,7 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
                 {numberField(
                   'leg',
                   t('opportunities:drawer.legLabel'),
-                  t('opportunities:drawer.legHint', {
-                    event: definitions['event-contract']?.legMaxPct ?? '',
-                    perp: definitions.perpetual?.legMaxPct ?? '',
-                  }),
+                  t('opportunities:drawer.legHintGeneric', { n: def.legMaxPct }),
                 )}
               </section>
 
@@ -650,6 +682,14 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
           <div className="pbd-status">
             {summary && <p className="pbd-summary" role="alert">{summary}</p>}
             {notice && <p className="pbd-notice" role="status">{notice}</p>}
+            {otherHint && (
+              <p className="pbd-notice is-hint" role="status" data-testid="pbd-other-hint">
+                {t('opportunities:drawer.otherBookUnsaved', { book: tabLabel(otherHint) })}
+                <button type="button" className="pbd-link" onClick={() => switchTab(otherHint)}>
+                  {t('opportunities:drawer.goSaveOther')}
+                </button>
+              </p>
+            )}
           </div>
           <div className="pbd-actions">
             {step > 1 && (
@@ -675,6 +715,31 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
           </div>
         </footer>
       </aside>
+
+      {docOpen && def?.docMd && (
+        <div className="pbd-shade" onClick={() => setDocOpen(false)}>
+          <section
+            className="pbd-doc"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pbd-doc-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="pbd-doc-head">
+              <h2 id="pbd-doc-title">
+                {t('opportunities:drawer.docModalTitle', { name: def.name })}
+              </h2>
+              <button type="button" className="pbd-close" aria-label={t('opportunities:drawer.close')} onClick={() => setDocOpen(false)}>
+                <IconClose />
+              </button>
+            </header>
+            <div className="pbd-doc-body">
+              <MiniMarkdown text={def.docMd} />
+            </div>
+            <footer className="pbd-doc-foot">{t('opportunities:drawer.docModalNote')}</footer>
+          </section>
+        </div>
+      )}
     </div>
   )
 }

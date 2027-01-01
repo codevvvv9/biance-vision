@@ -129,6 +129,8 @@ const monitorSeries = [
   { playbookId: 'event-contract', marketType: 'usdm_perp', symbol: 'BTCUSDT', interval: '4h', status: 'monitoring', openTime, evaluatedAt: now },
 ]
 let discipline = baseDiscipline()
+/** step13 保存时腿阈值=150（校准值）的记录位，流程末尾断言，避免锁死其他保存场景的默认值 */
+let drawerSavedLegFixed = false
 let listMode = 'hold' // hold=首屏挂起（加载态）→ normal → empty → error
 let holdRelease = null
 const catchupQueries = []
@@ -153,22 +155,28 @@ const playbookDefs = [
     ],
   },
 ]
-const playbookSettings = () => [
-  {
-    playbookId: 'event-contract', enabled: true, marketType: 'usdm_perp', symbols: ['BTCUSDT', 'ETHUSDT'],
-    params: { legMaxPct: 100, maxPerDay: 3, funds: 10000, riskPct: 0.01, stakePct: [0.005, 0.01], stepSize: 0.001, holdBars: 2, maxBreakevenRate: 0.58, timezone: 'Asia/Shanghai' },
-    settingsKey: 'ev-settings', effectiveAt: now, updatedAt: now,
-  },
-  {
-    playbookId: 'perpetual', enabled: true, marketType: 'usdm_perp', symbols: ['BTCUSDT', 'ETHUSDT'],
-    params: { legMaxPct: 120, maxPerDay: 3, funds: 10000, riskPct: 0.01, stakePct: [0.005, 0.01], stepSize: 0.001, holdBars: 2, maxBreakevenRate: 0.58, timezone: 'Asia/Shanghai' },
-    settingsKey: 'perp-settings', effectiveAt: now, updatedAt: now,
-  },
-]
+// 保存状态场景（spec「保存状态可视化」）：both=两本已保存 / event=只保存事件合约 / none=都没保存 / fail=设置加载失败
+let settingsMode = 'both'
+const savedRow = (playbookId, settingsKey) => ({
+  playbookId, enabled: true, marketType: 'usdm_perp', symbols: ['BTCUSDT', 'ETHUSDT'],
+  params: { legMaxPct: playbookId === 'event-contract' ? 100 : 120, maxPerDay: 3, funds: 10000, riskPct: 0.01, stakePct: [0.005, 0.01], stepSize: 0.001, holdBars: 2, maxBreakevenRate: 0.58, timezone: 'Asia/Shanghai' },
+  settingsKey, effectiveAt: now, updatedAt: now,
+})
+const playbookSettings = () => {
+  if (settingsMode === 'none') {
+    return [
+      { ...savedRow('event-contract', 'ev-settings'), settingsKey: '', effectiveAt: 0, updatedAt: 0 },
+      { ...savedRow('perpetual', 'perp-settings'), settingsKey: '', effectiveAt: 0, updatedAt: 0 },
+    ]
+  }
+  if (settingsMode === 'event') return [savedRow('event-contract', 'ev-settings')]
+  return [savedRow('event-contract', 'ev-settings'), savedRow('perpetual', 'perp-settings')]
+}
 
 let liveCurrent = live
 const opportunityList = () => [liveCurrent, expiring, wsEvent, perp, managing, rejected]
-const metaOf = () => ({ discipline, monitor: { checkedAt: now, series: monitorSeries } })
+// 未保存任何手册时现实里不会有监控序列（worker 只扫已保存手册），fixture 同步如实
+const metaOf = () => ({ discipline, monitor: { checkedAt: now, series: settingsMode === 'none' ? [] : monitorSeries } })
 
 const listResult = () => {
   if (listMode === 'error') return { status: 500, body: { error: 'fixture-down' } }
@@ -241,13 +249,15 @@ try {
       return respond(body, status)
     }
     if (p === '/api/opportunities/playbooks' && request.method() === 'GET') {
+      if (settingsMode === 'fail') return respond({ error: 'fixture-settings-down' }, 500)
       return respond({ playbooks: playbookDefs, settings: playbookSettings() })
     }
     if (p === '/api/opportunities/playbooks/event-contract/settings' && request.method() === 'PUT') {
       const body = request.postDataJSON()
       assert.equal(body.playbookId, 'event-contract', 'drawer save posts the event-contract playbook')
-      assert.equal(body.params.legMaxPct, 150, 'drawer save carries the corrected leg threshold')
-      return respond({ settings: { ...body, settingsKey: 'ev-settings', effectiveAt: now, updatedAt: Date.now() } })
+      assert.ok(body.params.legMaxPct >= 50 && body.params.legMaxPct <= 200, 'drawer save carries a leg threshold inside the UI range')
+      if (body.params.legMaxPct === 150) drawerSavedLegFixed = true
+      return respond({ settings: { ...body, settingsKey: 'ev-settings', effectiveAt: Date.now(), updatedAt: Date.now() } })
     }
     if (p === '/api/opportunities/ladder' && request.method() === 'GET') {
       // 事件合约页四档梯子：10 分钟档有候选、30 分钟档观望且带最近排除
@@ -522,6 +532,81 @@ try {
   await page.keyboard.press('Escape')
   await drawer.waitFor({ state: 'detached' })
   record('手册', 'Escape 关闭抽屉')
+  assert.ok(drawerSavedLegFixed, 'step13 保存确实带出修正后的腿阈值 150')
+
+  // ---- 13b. 保存状态可视化（spec 2027-01-01 拍板）：未保存=未监控，界面必须说实话 ----
+  settingsMode = 'none'
+  await page.goto(baseUrl + '/opportunities?lang=zh-CN')
+  const statusLine = page.getByTestId('opp-status-line')
+  await statusLine.getByText('尚未开始监控 · 保存手册后开始评估').waitFor()
+  await page.getByTestId('book-status-event').getByText('未保存').waitFor()
+  await page.getByTestId('book-status-perp').getByText('未保存').waitFor()
+  await page.getByTestId('monitor-list').getByText('暂无序列').waitFor()
+  record('保存状态', '纪律栏两本标「未保存」（警示色），监控面板不再假装有序列')
+  listMode = 'empty'
+  await page.getByRole('tab', { name: /历史/ }).click()
+  await page.getByRole('tab', { name: /可操作/ }).click()
+  const emptyNone = page.getByTestId('opp-empty')
+  await emptyNone.getByText('监控还没开始').waitFor()
+  await emptyNone.getByText('手册保存后，系统才会从下一根 K 线收盘开始评估机会').waitFor()
+  await emptyNone.getByTestId('opp-empty-cta').getByText('配置你的第一本手册').waitFor()
+  listMode = 'normal'
+  record('保存状态', '空态换成「监控还没开始」话术，主 CTA 是「配置你的第一本手册」')
+  await statusLine.getByTestId('opp-go-save').click()
+  const drawerNone = page.locator('aside[aria-modal=true][aria-labelledby=pbd-title]')
+  await drawerNone.waitFor()
+  await drawerNone.getByTestId('pbd-sub').getByText('点「保存」即开始监控').waitFor()
+  await drawerNone.locator('#pbd-tab-event-contract .pbd-flag').getByText('未保存').waitFor()
+  await drawerNone.locator('#pbd-tab-perpetual .pbd-flag').getByText('未保存').waitFor()
+  record('保存状态', '两本均未保存：状态行「尚未开始监控」+ 去保存按钮；抽屉副标题「点保存即开始监控」、两 tab 带未保存徽标')
+  await drawerNone.getByRole('button', { name: '下一步' }).click()
+  await drawerNone.getByRole('button', { name: '下一步' }).click()
+  settingsMode = 'event' // 保存成功后的 GET /playbooks 即返回「事件合约已保存」
+  await drawerNone.getByRole('button', { name: '保存', exact: true }).click()
+  const hintNone = page.getByTestId('pbd-other-hint')
+  await hintNone.getByText('永续合约手册尚未保存，还未开始监控').waitFor()
+  await hintNone.getByRole('button', { name: '去保存' }).click()
+  await drawerNone.getByTestId('pbd-sub').getByText('点「保存」即开始监控').waitFor()
+  await page.keyboard.press('Escape')
+  await drawerNone.waitFor({ state: 'detached' })
+  // 页面级同步（钉住 onSaved → reload）：抽屉保存后页面状态行/纪律栏立即更新，不 stale
+  await page.getByTestId('opp-status-line').getByText('监控中 · 1 本手册').waitFor()
+  await page.getByTestId('book-status-event').getByText('开启').waitFor()
+  await page.getByTestId('book-status-perp').getByText('未保存').waitFor()
+  record('保存状态', '保存一本 → 另一本未保存提示 + 一键切换；关抽屉后页面状态行/纪律栏立即同步（不 stale）')
+
+  settingsMode = 'event'
+  await page.goto(baseUrl + '/opportunities?lang=zh-CN')
+  await page.getByTestId('opp-status-line').getByText('监控中 · 1 本手册').waitFor()
+  await page.getByTestId('book-status-event').getByText('开启').waitFor()
+  await page.getByTestId('book-status-perp').getByText('未保存').waitFor()
+  record('保存状态', '只保存一本：状态行只报 1 本手册；纪律栏事件合约=开启、永续=未保存')
+  await page.getByRole('button', { name: '手册设置' }).click()
+  const drawerOne = page.locator('aside[aria-modal=true][aria-labelledby=pbd-title]')
+  await drawerOne.waitFor()
+  await drawerOne.getByTestId('pbd-sub').getByText('已保存 · 监控中').waitFor()
+  assert.equal(await drawerOne.locator('#pbd-tab-event-contract .pbd-flag').count(), 0, 'saved tab carries no unsaved flag')
+  await drawerOne.locator('#pbd-tab-perpetual .pbd-flag').getByText('未保存').waitFor()
+  await drawerOne.getByRole('button', { name: '下一步' }).click()
+  await drawerOne.getByRole('button', { name: '下一步' }).click()
+  await drawerOne.getByRole('button', { name: '保存', exact: true }).click()
+  const otherHint = page.getByTestId('pbd-other-hint')
+  await otherHint.getByText('永续合约手册尚未保存，还未开始监控').waitFor()
+  record('保存状态', '已保存 tab 无徽标 + 已保存副标题；保存后另一本未保存 → 明确提示')
+  await otherHint.getByRole('button', { name: '去保存' }).click()
+  await drawerOne.getByTestId('pbd-sub').getByText('点「保存」即开始监控').waitFor()
+  record('保存状态', '提示上「去保存」一键切到未保存手册（副标题随之变化）')
+  await page.keyboard.press('Escape')
+  await drawerOne.waitFor({ state: 'detached' })
+
+  settingsMode = 'fail'
+  await page.goto(baseUrl + '/opportunities?lang=zh-CN')
+  await page.getByTestId('opp-status-line').getByText('监控状态未知 · 手册设置加载失败').waitFor()
+  record('保存状态', '设置加载失败 → 状态行「监控状态未知」，不再谎报监控中')
+  settingsMode = 'both'
+  await page.goto(baseUrl + '/opportunities?lang=zh-CN')
+  await page.getByTestId('opp-status-line').getByText('监控中 · 2 本手册').waitFor()
+  record('保存状态', '恢复两本已保存 → 状态行报「2 本手册」')
 
 
   await page.setViewportSize({ width: 1440, height: 950 })

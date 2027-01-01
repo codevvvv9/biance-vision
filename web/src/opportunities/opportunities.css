@@ -14,6 +14,19 @@
 .opp-page-head > div:first-child { flex: 1 1 280px; min-width: 0; }
 .opp-title { font-size: 28px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; margin: 0; }
 .opp-sub { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-1) 0 0; font-size: 13px; color: var(--text-2); }
+/* 状态行「尚未开始监控」旁的「去保存」小按钮 */
+.opp-sub-action {
+  padding: 0 var(--sp-2);
+  font-size: 12px;
+  font-family: var(--sans);
+  line-height: 20px;
+  color: var(--cyan);
+  background: transparent;
+  border: 1px solid var(--cyan);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.opp-sub-action:hover { background: var(--cyan-soft); }
 .opp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--up); display: inline-block; flex: none; }
 .opp-dot.wait { background: var(--amber); }
 .opp-head-actions { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
