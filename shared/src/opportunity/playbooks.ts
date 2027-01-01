@@ -1,13 +1,17 @@
 /**
- * 两本内置手册（docs/specs/trading-opportunities.md「已确定决策」）。
- * 手册是数据：加新手册 = 加一个注册项，不改评估引擎（qualify.ts）。
+ * 手册定义与内置两本（docs/specs/trading-opportunities.md「已确定决策」、
+ * docs/specs/opportunity-playbooks-admin.md）。
+ * 手册是数据：加新手册 = DB 加一行（admin 发布），不改评估引擎（qualify.ts）。
+ * 内置常量是播种源与 DB 不可用时的兜底；线上权威在 opportunity_playbooks 表。
  * 阈值默认值取自规则卡；用户可调参数走 PlaybookSettings（contract/opportunities.ts）。
  */
 
-import type { OpportunityKind, OpportunityHorizon, PlaybookId } from '../contract/opportunities.js'
+import type {
+  OpportunityKind, OpportunityHorizon, PlaybookId,
+  PlaybookSignalInterval, PlaybookHigherInterval, PlaybookConfig,
+} from '../contract/opportunities.js'
 
-export type PlaybookSignalInterval = '5m' | '15m' | '1h' | '4h'
-export type PlaybookHigherInterval = '15m' | '1h' | '1d'
+export type { PlaybookSignalInterval, PlaybookHigherInterval }
 
 export interface PlaybookRule {
   id: string
@@ -32,12 +36,14 @@ export interface PlaybookDefinition {
   id: PlaybookId
   name: string
   marketTypes: readonly ('spot' | 'usdm_perp')[]
-  /** 规则卡「标准-3」，只读、不可调 */
+  /** 规则卡「标准-3」，只读、不可调（admin 也不可改：排雷与周期映射按 3 调参） */
   swingK: 3
   /** 闸门①腿比上限（百分比）：事件 100 / 永续 120 */
   legMaxPct: number
   /** 永续另加「Always In 方向不明」排雷 */
   requiresDirectionClear: boolean
+  /** 当日已实现亏损 ≥2% 停手（纪律静默；永续开、事件关） */
+  dailyLossStop: boolean
   /** 闸门④：事件合约保本胜率上限；永续无此门槛 */
   breakevenMaxRate: number | null
   /** 状态型规则的 AI 连续保持根数 */
@@ -67,6 +73,7 @@ export const EVENT_CONTRACT_PLAYBOOK: PlaybookDefinition = {
   swingK: 3,
   legMaxPct: 100,
   requiresDirectionClear: false,
+  dailyLossStop: false,
   breakevenMaxRate: 0.58,
   holdBars: 2,
   validity: { kind: 'window', seconds: 120 },
@@ -80,6 +87,7 @@ export const PERPETUAL_PLAYBOOK: PlaybookDefinition = {
   swingK: 3,
   legMaxPct: 120,
   requiresDirectionClear: true,
+  dailyLossStop: true,
   breakevenMaxRate: null,
   holdBars: 2,
   validity: { kind: 'until_invalidated' },
@@ -89,4 +97,35 @@ export const PERPETUAL_PLAYBOOK: PlaybookDefinition = {
 export const PLAYBOOKS: Record<PlaybookId, PlaybookDefinition> = {
   'event-contract': EVENT_CONTRACT_PLAYBOOK,
   perpetual: PERPETUAL_PLAYBOOK,
+}
+
+/** DB 配置（PlaybookConfigSchema 输出）→ 运行时手册定义（引擎入参；单点装配） */
+export function definitionFromConfig(id: PlaybookId, name: string, config: PlaybookConfig): PlaybookDefinition {
+  return {
+    id,
+    name,
+    marketTypes: config.marketTypes,
+    swingK: 3,
+    legMaxPct: config.legMaxPct,
+    requiresDirectionClear: config.requiresDirectionClear,
+    dailyLossStop: config.dailyLossStop,
+    breakevenMaxRate: config.breakevenMaxRate,
+    holdBars: config.holdBars,
+    validity: config.validity,
+    rules: config.rules.map((rule) => ({ ...rule, kinds: [...rule.kinds] })),
+  }
+}
+
+/** 运行时手册定义 → DB 配置（播种内置两本用；与 definitionFromConfig 互逆） */
+export function configFromDefinition(playbook: PlaybookDefinition): PlaybookConfig {
+  return {
+    marketTypes: [...playbook.marketTypes],
+    legMaxPct: playbook.legMaxPct,
+    requiresDirectionClear: playbook.requiresDirectionClear,
+    dailyLossStop: playbook.dailyLossStop,
+    breakevenMaxRate: playbook.breakevenMaxRate,
+    holdBars: playbook.holdBars,
+    validity: { ...playbook.validity },
+    rules: playbook.rules.map((rule) => ({ ...rule, kinds: [...rule.kinds] })),
+  }
 }

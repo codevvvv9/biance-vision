@@ -123,8 +123,8 @@ test('Opportunities: auth, settings, ownership, state machine, ladder, disciplin
 
   // 2. 手册设置读（默认）/ 写 / 重置
   const initial = (await send('GET', '/playbooks/event-contract/settings')).json().settings
-  assert.deepEqual(initial.params, defaultSettings('event-contract').params, 'GET without a stored row returns rule-card defaults')
-  const custom = { ...defaultSettings('event-contract'), params: { ...defaultSettings('event-contract').params, legMaxPct: 150, funds: 5000 } }
+  assert.deepEqual(initial.params, (await defaultSettings('event-contract')).params, 'GET without a stored row returns rule-card defaults')
+  const custom = { ...(await defaultSettings('event-contract')), params: { ...(await defaultSettings('event-contract')).params, legMaxPct: 150, funds: 5000 } }
   delete (custom as { playbookId?: string }).playbookId
   const put = await send('PUT', '/playbooks/event-contract/settings', custom)
   assert.equal(put.statusCode, 200, put.body)
@@ -132,7 +132,7 @@ test('Opportunities: auth, settings, ownership, state machine, ladder, disciplin
   assert.equal(saved.params.legMaxPct, 150)
   assert.notEqual(saved.effectiveAt, 0)
   const reset = await send('POST', '/playbooks/event-contract/reset')
-  assert.deepEqual(reset.json().settings.params, defaultSettings('event-contract').params, 'reset restores rule-card defaults')
+  assert.deepEqual(reset.json().settings.params, (await defaultSettings('event-contract')).params, 'reset restores rule-card defaults')
 
   // 3. 改参数 → settings_key 变化 → effective_at 更新、periods 清空
   const put1 = (await send('PUT', '/playbooks/event-contract/settings', custom)).json().settings
@@ -170,7 +170,7 @@ test('Opportunities: auth, settings, ownership, state machine, ladder, disciplin
   assert.deepEqual(cList.opportunities, [], 'user C sees none of A’s opportunities')
   assert.equal((await send('GET', '/' + row.id, undefined, 'c')).statusCode, 404)
   const cSettings = (await send('GET', '/playbooks/event-contract/settings', undefined, 'c')).json().settings
-  assert.deepEqual(cSettings.params, defaultSettings('event-contract').params, 'A’s custom params do not leak to C')
+  assert.deepEqual(cSettings.params, (await defaultSettings('event-contract')).params, 'A’s custom params do not leak to C')
 
   // 5. 非法状态转移 409（rejected → taken）
   const rejectedRow = { ...row, id: randomUUID(), kind: 'L2' as const, status: 'rejected' as const,
@@ -465,7 +465,7 @@ async function runWorkerAcceptance(args: { ownerId: string }): Promise<void> {
   }
 
   // ---- 1. 同一收盘重复 sweep 只落一条（幂等） ----
-  const eventDefaults = defaultSettings('event-contract')
+  const eventDefaults = await defaultSettings('event-contract')
   await saveSettings(A, 'event-contract', {
     enabled: true, marketType: 'usdm_perp', symbols: ['BTCUSDT'], params: eventDefaults.params,
   }, 1)
@@ -587,7 +587,7 @@ async function runWorkerAcceptance(args: { ownerId: string }): Promise<void> {
   // ---- 6. 永续 managing：R 跟踪 + 离场 + 已实现 R + 当日停手 ----
   await saveSettings(A, 'perpetual', {
     enabled: true, marketType: 'usdm_perp', symbols: ['ETHUSDT', 'SOLUSDT', 'XRPUSDT'],
-    params: defaultSettings('perpetual').params,
+    params: (await defaultSettings('perpetual')).params,
   }, 3)
   const seeds = perpSeeds()
   const perpSymbols = ['ETHUSDT', 'SOLUSDT', 'XRPUSDT']
@@ -659,7 +659,7 @@ async function runWorkerAcceptance(args: { ownerId: string }): Promise<void> {
   // 当日已实现亏损 ≥2% → 新机会静默
   await saveSettings(A, 'perpetual', {
     enabled: true, marketType: 'usdm_perp', symbols: ['ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT'],
-    params: defaultSettings('perpetual').params,
+    params: (await defaultSettings('perpetual')).params,
   }, nowP0)
   // BNB fixture：末根收盘即多头被跟踪候选（种子 2667 镜像 idx87，运行期核定）
   const bnbBars = mirrorBars(walk(2667))
@@ -740,7 +740,7 @@ async function runWorkerAcceptance(args: { ownerId: string }): Promise<void> {
   const { deliveryBackoffMs } = await import('../server/src/delivery/queue.js')
   assert.equal(deliveryBackoffMs(0), 60_000, 'first retry backs off 60s')
   assert.equal(deliveryBackoffMs(1), 180_000, 'second retry backs off 180s')
-  const eDefaults = defaultSettings('event-contract')
+  const eDefaults = await defaultSettings('event-contract')
   await saveSettings(E, 'event-contract', { enabled: true, marketType: 'usdm_perp', symbols: ['BTCUSDT'], params: eDefaults.params }, 5)
   await db.insert(alertSettings).values({
     ownerId: E, provider: 'ftqq', version: 'v1',

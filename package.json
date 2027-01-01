@@ -76,7 +76,8 @@
     "structure:ui-check": "node scripts/qa/structure-alerts-ui.mjs",
     "opportunities:ui-check": "node scripts/qa/opportunities-ui.mjs",
     "ui:standards-check": "node scripts/qa/ui-standards.mjs",
-    "mobile:check": "tsx --test scripts/qa/mobile-notify-check.mjs && node scripts/qa/mobile-ui.mjs && pnpm --filter biance-vision-web exec tsx tests/geo-mobile-check.ts"
+    "mobile:check": "tsx --test scripts/qa/mobile-notify-check.mjs && node scripts/qa/mobile-ui.mjs && pnpm --filter biance-vision-web exec tsx tests/geo-mobile-check.ts",
+    "opportunity-playbooks:check": "tsx --test scripts/opportunity-playbooks-check.ts"
   },
   "devDependencies": {
     "@types/node": "^22.5.0",

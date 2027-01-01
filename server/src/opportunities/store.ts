@@ -7,6 +7,7 @@ import {
 } from 'biance-vision-brooks'
 import { requireDb } from '../market/common.js'
 import { eventQuotes, users } from '../models.js'
+import { getPublishedDefinition } from './playbookStore.js'
 import { opportunityActions, opportunityPeriods, opportunities, opportunitySettings } from './models.js'
 import type { StoredOpportunity } from './models.js'
 
@@ -16,9 +17,9 @@ export function settingsKey(playbookId: PlaybookId, marketType: string, symbols:
   return createHash('sha256').update(canonical).digest('hex')
 }
 
-/** 规则卡默认参数（reset 与首次读取的单一来源） */
-export function defaultSettings(playbookId: PlaybookId): PlaybookSettings {
-  const playbook = PLAYBOOKS[playbookId]
+/** 手册默认参数（reset 与首次读取的单一来源）：从已发布配置派生；DB 未命中回落内置常量 */
+export async function defaultSettings(playbookId: PlaybookId): Promise<PlaybookSettings> {
+  const playbook = (await getPublishedDefinition(playbookId)) ?? PLAYBOOKS[playbookId]
   return {
     playbookId,
     enabled: true,
@@ -53,7 +54,7 @@ export async function findOwner(username: string): Promise<string> {
 export async function getSettings(ownerId: string, playbookId: PlaybookId): Promise<StoredSettings> {
   const [row] = await requireDb().select().from(opportunitySettings)
     .where(and(eq(opportunitySettings.ownerId, ownerId), eq(opportunitySettings.playbookId, playbookId)))
-  if (!row) return { ...defaultSettings(playbookId), settingsKey: '', effectiveAt: 0, updatedAt: 0 }
+  if (!row) return { ...await defaultSettings(playbookId), settingsKey: '', effectiveAt: 0, updatedAt: 0 }
   return {
     playbookId, enabled: row.enabled, marketType: row.marketType, symbols: row.symbols, params: row.params,
     settingsKey: row.settingsKey, effectiveAt: row.effectiveAt, updatedAt: row.updatedAt,
@@ -88,7 +89,7 @@ export async function saveSettings(
 }
 
 export async function resetSettings(ownerId: string, playbookId: PlaybookId, now = Date.now()): Promise<StoredSettings> {
-  const { playbookId: _id, enabled, marketType, symbols, params } = defaultSettings(playbookId)
+  const { playbookId: _id, enabled, marketType, symbols, params } = await defaultSettings(playbookId)
   return saveSettings(ownerId, playbookId, { enabled, marketType, symbols, params }, now)
 }
 

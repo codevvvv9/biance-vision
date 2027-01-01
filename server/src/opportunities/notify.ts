@@ -17,6 +17,7 @@ import { sendWebhookMessage } from '../structureAlerts/webhook.js'
 import { settings as alertSettings } from '../structureAlerts/models.js'
 import type { StoredAlertSettings } from '../structureAlerts/models.js'
 import { opportunityDeliveries, opportunities, opportunitySettings } from './models.js'
+import { getPlaybookRow } from './playbookStore.js'
 import { toOpportunity } from './store.js'
 
 export const OPPORTUNITY_CHANNEL = 'opportunity_event'
@@ -82,19 +83,25 @@ function kindText(kind: string, locale: OpportunityLocale): string {
   return KIND_TEXT[kind]?.[locale] ?? kind
 }
 
+/** 手册名：词典只收内置两本；动态手册回退用 id（admin 起名时建议与 id 语义一致） */
+function bookNameOf(dict: OpportunityDict, playbookId: string): string {
+  return (dict.bookName as Record<string, string>)[playbookId] ?? playbookId
+}
+
 function dictOf(locale: OpportunityLocale): OpportunityDict {
   return DICTS[locale] as OpportunityDict
 }
 
-/** 机会提醒文案（§3.10；措辞不含「建议 / 必涨 / 胜率」） */
-export function opportunityMessage(opportunity: Opportunity, locale: OpportunityLocale = 'zh-CN'): { title: string; text: string; path: string } {
+/** 机会提醒文案（§3.10；措辞不含「建议 / 必涨 / 胜率」）。动态手册由调用方传 DB 手册名，缺省回退 id */
+export function opportunityMessage(opportunity: Opportunity, playbookName?: string, locale: OpportunityLocale = 'zh-CN'): { title: string; text: string; path: string } {
   const dict = dictOf(locale)
+  const bookLabel = playbookName ?? bookNameOf(dict, opportunity.playbookId)
   const side = SIDE_TEXT[opportunity.direction][locale]
   const kind = kindText(opportunity.kind, locale)
   const time = new Date(opportunity.closeTime).toISOString().slice(11, 16)
   const pendingInput = opportunity.report.steps.some((step) => step.gate === 'threshold' && step.status === 'pending_input')
   const lines = [
-    `${dict.bookName[opportunity.playbookId]} · ${opportunity.symbol} · ${side}`,
+    `${bookLabel} · ${opportunity.symbol} · ${side}`,
     `${kind} ${time} ${dict.closedAt}，${pendingInput ? dict.pendingGate : dict.passedGate}`,
   ]
   const plan = opportunity.report.plan
@@ -102,7 +109,7 @@ export function opportunityMessage(opportunity: Opportunity, locale: Opportunity
     lines.push(`${dict.planLine}：${plan.entry} / ${dict.stop} ${plan.stop} · 1R ${plan.oneR} · ${plan.qty}`)
   }
   if (opportunity.expiresAt !== null) lines.push(dict.windowNote)
-  return { title: `${opportunity.symbol} ${dict.bookName[opportunity.playbookId]}`, text: lines.join('\n'), path: opportunityEventPath(opportunity.id) }
+  return { title: `${opportunity.symbol} ${bookLabel}`, text: lines.join('\n'), path: opportunityEventPath(opportunity.id) }
 }
 
 /** 持仓跟踪提醒文案（+1R 移保本 / +1.5R / +2R / 离场） */
@@ -117,9 +124,10 @@ export function opportunityReminderMessage(opportunity: Opportunity, label: stri
 
 // ---- 投递队列：复用 delivery/queue.ts 的租约/退避/版本取消 ----
 
-/** 投递一条机会 Webhook：文案走 opportunityMessage，发送走结构预警同一条 sendWebhookMessage */
+/** 投递一条机会 Webhook：文案走 opportunityMessage（手册名从加载层取，动态手册显示 DB 名称），发送走结构预警同一条 sendWebhookMessage */
 async function deliverOpportunityWebhook(setting: StoredAlertSettings, opportunity: Opportunity): Promise<DeliverySendResult> {
-  const message = opportunityMessage(opportunity)
+  const book = await getPlaybookRow(opportunity.playbookId)
+  const message = opportunityMessage(opportunity, book?.name)
   return sendWebhookMessage(setting, message)
 }
 

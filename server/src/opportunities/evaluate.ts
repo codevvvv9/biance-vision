@@ -8,10 +8,10 @@
  */
 import { randomUUID } from 'node:crypto'
 import { and, eq, gte, inArray, lte } from 'drizzle-orm'
-import { INTERVAL_MS, PLAYBOOKS, qualify, rMultiple } from 'biance-vision-brooks'
+import { INTERVAL_MS, qualify, rMultiple } from 'biance-vision-brooks'
 import type {
   FrameFacts, OpportunityInterval, OpportunityMarketType, PlaybookId, PlaybookParams,
-  PlaybookRule, QualifyReport, SignalCandidate,
+  PlaybookDefinition, PlaybookRule, QualifyReport, SignalCandidate,
 } from 'biance-vision-brooks'
 import { kv, log } from '../logger.js'
 import { requireDb } from '../market/common.js'
@@ -24,6 +24,7 @@ import { createFrameCache, qualifyFramesFor } from './frames.js'
 import type { FrameCache, OpportunitySeries } from './frames.js'
 import { enqueueOpportunityDelivery } from './notify.js'
 import type { OpportunityTx } from './notify.js'
+import { getPublishedDefinition } from './playbookStore.js'
 import { opportunityActions, opportunityPeriods, opportunities, opportunitySettings } from './models.js'
 import { dayStartMs, discipline, getSettings } from './store.js'
 
@@ -46,9 +47,11 @@ interface EnabledSetting {
   effectiveAt: number
 }
 
-/** 手册的信号周期（状态型规则的观察周期也在内：4h 收盘复核） */
-export function signalIntervals(playbookId: PlaybookId): OpportunityInterval[] {
-  return [...new Set(PLAYBOOKS[playbookId].rules.map((rule) => rule.interval))]
+/** 手册的信号周期（状态型规则的观察周期也在内：4h 收盘复核）；手册未发布返回空 */
+export async function signalIntervals(playbookId: PlaybookId): Promise<OpportunityInterval[]> {
+  const playbook = await getPublishedDefinition(playbookId)
+  if (playbook === undefined) return []
+  return [...new Set(playbook.rules.map((rule) => rule.interval))]
 }
 
 async function loadEnabledSettings(now: number): Promise<EnabledSetting[]> {
@@ -64,9 +67,17 @@ async function loadEnabledSettings(now: number): Promise<EnabledSetting[]> {
 export async function ensureSweepTargets(settings: readonly EnabledSetting[]): Promise<Series[]> {
   const db = requireDb()
   const bySeries = new Map<string, Series>()
+  const intervalsByPlaybook = new Map<string, OpportunityInterval[]>()
   for (const setting of settings) {
+    if (!intervalsByPlaybook.has(setting.playbookId)) {
+      intervalsByPlaybook.set(setting.playbookId, await signalIntervals(setting.playbookId))
+    }
+  }
+  for (const setting of settings) {
+    const intervals = intervalsByPlaybook.get(setting.playbookId) ?? []
+    if (intervals.length === 0) continue // 手册未发布/已归档：本轮不扫
     for (const symbol of setting.symbols) {
-      for (const interval of signalIntervals(setting.playbookId)) {
+      for (const interval of intervals) {
         const series: Series = { marketType: setting.marketType, priceType: 'trade', symbol, interval }
         bySeries.set(seriesKeyText(series), series)
         await db.insert(opportunityPeriods).values({
@@ -81,9 +92,8 @@ export async function ensureSweepTargets(settings: readonly EnabledSetting[]): P
 
 /** 候选信号：本帧收盘确认的引擎信号（跟踪清单与低质量清单都进，后者固定被闸门①排除）+ 状态型合成候选 */
 async function collectCandidates(
-  cache: FrameCache, series: Series, playbookId: PlaybookId, facts: FrameFacts, closeTime: number, now: number,
+  cache: FrameCache, series: Series, playbook: PlaybookDefinition, facts: FrameFacts, closeTime: number, now: number,
 ): Promise<Array<{ candidate: SignalCandidate; rule: PlaybookRule | null }>> {
-  const playbook = PLAYBOOKS[playbookId]
   const candidates: Array<{ candidate: SignalCandidate; rule: PlaybookRule | null }> = facts.candidates.map((candidate) => ({
     candidate,
     rule: playbook.rules.find((r) => r.interval === series.interval && r.kinds.includes(candidate.kind)) ?? null,
@@ -141,7 +151,9 @@ async function muteReasonFor(
   const count = await discipline(ownerId, playbookId, now)
   if (count.takenToday >= count.maxPerDay) return 'daily_limit'
   if (outcome !== null && (count.tiers[outcome.horizon] ?? 0) >= 1) return 'tier_taken'
-  if (playbookId === 'perpetual' && await dailyLossStopReached(ownerId, playbookId, now)) return 'daily_loss_stop'
+  // 当日停手是手册配置（dailyLossStop），不再绑死内置 id
+  const playbook = await getPublishedDefinition(playbookId)
+  if (playbook?.dailyLossStop === true && await dailyLossStopReached(ownerId, playbookId, now)) return 'daily_loss_stop'
   return null
 }
 
@@ -150,6 +162,7 @@ async function recordCandidate(args: {
   tx: OpportunityTx
   setting: EnabledSetting
   series: Series
+  playbook: PlaybookDefinition
   candidate: SignalCandidate
   rule: PlaybookRule | null
   facts: FrameFacts
@@ -158,12 +171,12 @@ async function recordCandidate(args: {
   cache: FrameCache
   now: number
 }): Promise<void> {
-  const { tx, setting, series, candidate, rule, facts, openTime, closeTime, cache, now } = args
+  const { tx, setting, series, playbook, candidate, rule, facts, openTime, closeTime, cache, now } = args
   const frames = rule === null
     // 不在手册清单内的候选（低质量信号）固定被闸门①排除，高/方向周期帧不参与
     ? { signal: facts, higher: null, direction: null }
     : await qualifyFramesFor(cache, series, rule, facts, closeTime, now)
-  const report = qualify(PLAYBOOKS[setting.playbookId], candidate, frames,
+  const report = qualify(playbook, candidate, frames,
     { funds: setting.params.funds, riskPct: setting.params.riskPct, stepSize: setting.params.stepSize })
   const muteReason = report.passed ? await muteReasonFor(setting.ownerId, setting.playbookId, report.outcome, now) : null
   const row = {
@@ -198,10 +211,18 @@ export async function evaluateSeries(series: Series, now: number, deps: Evaluate
     cache.invalidate(series, series.interval)
     candles = await cache.candles(series, series.interval, now)
   }
-  const settings = (await loadEnabledSettings(now)).filter((setting) =>
-    setting.marketType === series.marketType && setting.symbols.includes(series.symbol) &&
-    signalIntervals(setting.playbookId).includes(series.interval))
-  if (settings.length === 0) return
+  const settings = (await loadEnabledSettings(now)).filter((setting) => setting.marketType === series.marketType)
+  // 手册的信号周期从加载层取（异步）；未发布/已归档手册本轮不参与
+  const applicable: Array<{ setting: EnabledSetting; playbook: PlaybookDefinition }> = []
+  for (const setting of settings) {
+    if (!setting.symbols.includes(series.symbol)) continue
+    const intervals = await signalIntervals(setting.playbookId)
+    if (!intervals.includes(series.interval)) continue
+    const playbook = await getPublishedDefinition(setting.playbookId)
+    if (playbook === undefined) continue
+    applicable.push({ setting, playbook })
+  }
+  if (applicable.length === 0) return
 
   const evaluatedFrames: Array<{ openTime: number; status: string }> = []
   await requireDb().transaction(async (tx) => {
@@ -211,7 +232,7 @@ export async function evaluateSeries(series: Series, now: number, deps: Evaluate
       inArray(opportunityPeriods.playbookId, settings.map((setting) => setting.playbookId)),
       inArray(opportunityPeriods.ownerId, settings.map((setting) => setting.ownerId)),
     )).for('update')
-    for (const setting of settings) {
+    for (const { setting, playbook } of applicable) {
       const period = periods.find((row) => row.ownerId === setting.ownerId && row.playbookId === setting.playbookId)
       if (period === undefined || (period.openTime !== null && period.openTime >= latest && period.status === 'monitoring')) continue
       // 基线：设置生效与实时窗（120s）两者中更晚的一根已收盘根；更早的根只推进游标（停机恢复不补发）
@@ -235,9 +256,9 @@ export async function evaluateSeries(series: Series, now: number, deps: Evaluate
         advanced = true
         // 超过下单窗口的旧收盘（停机恢复 / 补洞回填）只推进游标，不产生机会也不提醒
         if (target >= baseline && now - outcome.closeTime <= LIVE_WINDOW_MS) {
-          for (const { candidate, rule } of await collectCandidates(cache, series, setting.playbookId, outcome.facts, outcome.closeTime, now)) {
+          for (const { candidate, rule } of await collectCandidates(cache, series, playbook, outcome.facts, outcome.closeTime, now)) {
             await recordCandidate({
-              tx, setting, series, candidate, rule, facts: outcome.facts,
+              tx, setting, series, playbook, candidate, rule, facts: outcome.facts,
               openTime: target, closeTime: outcome.closeTime, cache, now,
             })
           }

@@ -1,7 +1,7 @@
-import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import type {
   OpportunityGrade, OpportunityHorizon, OpportunityInterval, OpportunityKind, OpportunityMarketType,
-  OpportunitySide, OpportunityStatus, PlaybookId, PlaybookParams, QualifyReport,
+  OpportunitySide, OpportunityStatus, PlaybookConfig, PlaybookId, PlaybookParams, QualifyReport,
 } from 'biance-vision-brooks'
 
 /**
@@ -86,3 +86,27 @@ export const opportunityDeliveries = pgTable('opportunity_deliveries', {
 
 export type StoredOpportunity = typeof opportunities.$inferSelect
 export type StoredOpportunitySettings = typeof opportunitySettings.$inferSelect
+
+/** 手册（admin 编辑发布；docs/specs/opportunity-playbooks-admin.md）。归档不删除——settings 行仍引用 */
+export const opportunityPlaybooks = pgTable('opportunity_playbooks', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  status: text('status').$type<'draft' | 'published' | 'archived'>().default('draft').notNull(),
+  currentVersion: integer('current_version'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+/** 手册版本：文档 + 配置一体发布；published_at IS NULL = 草稿（同一时间最多一行） */
+export const opportunityPlaybookVersions = pgTable('opportunity_playbook_versions', {
+  playbookId: text('playbook_id').notNull().references(() => opportunityPlaybooks.id),
+  version: integer('version').notNull(),
+  docMd: text('doc_md').notNull(),
+  config: jsonb('config').$type<PlaybookConfig>().notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [primaryKey({ columns: [table.playbookId, table.version] })])
+
+export type StoredOpportunityPlaybook = typeof opportunityPlaybooks.$inferSelect
+export type StoredOpportunityPlaybookVersion = typeof opportunityPlaybookVersions.$inferSelect

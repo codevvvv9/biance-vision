@@ -288,6 +288,13 @@
       "when": 1797900000000,
       "tag": "0040_opportunities",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1799900000000,
+      "tag": "0041_opportunity_playbooks",
+      "breakpoints": true
     }
   ]
 }

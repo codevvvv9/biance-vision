@@ -12,10 +12,11 @@
  */
 import { randomUUID } from 'node:crypto'
 import { and, asc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
-import { PLAYBOOKS, rMultiple } from 'biance-vision-brooks'
+import { rMultiple } from 'biance-vision-brooks'
 import type { FrameCache, OpportunitySeries } from './frames.js'
 import { kv, log } from '../logger.js'
 import { requireDb } from '../market/common.js'
+import { getPublishedDefinition } from './playbookStore.js'
 import { opportunities, opportunityActions, opportunityPeriods } from './models.js'
 import { toOpportunity } from './store.js'
 import { OPPORTUNITY_CHANNEL } from './notify.js'
@@ -111,39 +112,39 @@ export async function runLifecycleChecks(cache: FrameCache, now: number): Promis
   await expireOpportunities(now)
   await stampRealizedR()
   const db = requireDb()
+  // 窗口型机会的过期统一走 expiresAt（expireOpportunities）；此处按手册 validity 分支处理条件失效
   const rows = await db.select().from(opportunities)
-    .where(and(
-      inArray(opportunities.status, ['active', 'managing']),
-      inArray(opportunities.playbookId, ['perpetual', 'event-contract']),
-    ))
+    .where(inArray(opportunities.status, ['active', 'managing']))
   for (const row of rows) {
-    if (row.playbookId === 'event-contract') {
-      // 状态型（always_in_hold）：窗口不设 expiry，条件失效即撤下（按最新 4h 已收盘帧复核）
+    const playbook = await getPublishedDefinition(row.playbookId)
+    if (playbook === undefined) continue // 手册已归档/不存在：存量机会保持原状
+    if (playbook.validity.kind === 'window') {
+      // 窗口型（事件合约）：状态型规则不设 expiry，条件失效即撤下（按最新已收盘帧复核）
       if (row.kind !== 'always_in_hold' || row.status !== 'active') continue
       const outcome = await cache.latestAt(seriesOf(row), row.interval, now, now)
       if (outcome.status !== 'monitoring') continue
-      const holdBars = PLAYBOOKS['event-contract'].holdBars
-      const reversed = outcome.facts.alwaysIn !== row.direction || outcome.facts.alwaysInHoldBars < holdBars
+      const reversed = outcome.facts.alwaysIn !== row.direction || outcome.facts.alwaysInHoldBars < playbook.holdBars
       if (reversed) {
         await invalidate(row, now)
         await remind(row, 'Always In 连续保持条件失效，撤下 1 天档', now)
       }
       continue
     }
-    // 永续：最新一根信号周期（4h）收盘价 vs ref.stop；1d Always In 反向
+    // until_invalidated 型（永续）：信号周期收盘价穿过 ref.stop；方向周期（规则的高一档）Always In 反向
     const stop = row.report.ref?.stop
-    const [signalFrame, dailyFrame] = await Promise.all([
+    const directionIntervals = [...new Set(playbook.rules.map((rule) => rule.higher))]
+    const [signalFrame, ...directionFrames] = await Promise.all([
       cache.latestAt(seriesOf(row), row.interval, now, now),
-      cache.latestAt(seriesOf(row), '1d', now, now),
+      ...directionIntervals.map((interval) => cache.latestAt(seriesOf(row), interval, now, now)),
     ])
     const stopBroken = stop !== undefined && signalFrame.status === 'monitoring' &&
       (row.direction === 'bull' ? signalFrame.close < stop : signalFrame.close > stop)
-    const dailyReversed = dailyFrame.status === 'monitoring' &&
-      dailyFrame.facts.alwaysIn !== 'neutral' && dailyFrame.facts.alwaysIn !== row.direction
+    const directionReversed = directionFrames.some((frame) => frame.status === 'monitoring' &&
+      frame.facts.alwaysIn !== 'neutral' && frame.facts.alwaysIn !== row.direction)
     if (row.status === 'active') {
-      if (stopBroken || dailyReversed) {
+      if (stopBroken || directionReversed) {
         await invalidate(row, now)
-        await remind(row, EXIT_LABEL, now, { stopBroken, dailyReversed })
+        await remind(row, EXIT_LABEL, now, { stopBroken, directionReversed })
       }
       continue
     }
@@ -151,9 +152,9 @@ export async function runLifecycleChecks(cache: FrameCache, now: number): Promis
     const plan = row.report.plan
     if (plan === null) continue
     const oneHourFrame = await cache.latestAt(seriesOf(row), '1h', now, now)
-    if (stopBroken || dailyReversed) {
+    if (stopBroken || directionReversed) {
       await invalidate(row, now)
-      await remind(row, EXIT_LABEL, now, { stopBroken, dailyReversed })
+      await remind(row, EXIT_LABEL, now, { stopBroken, directionReversed })
       continue
     }
     if (oneHourFrame.status !== 'monitoring') continue

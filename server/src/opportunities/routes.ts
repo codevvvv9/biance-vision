@@ -2,11 +2,13 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import {
-  PLAYBOOK_IDS, PLAYBOOKS, OPPORTUNITY_STATUSES, OpportunityActionInputSchema, PlaybookSettingsSchema,
+  OPPORTUNITY_STATUSES, OpportunityActionInputSchema, PlaybookSettingsSchema,
   type OpportunityStatus, type PlaybookId, type PlaybookSettings,
 } from 'biance-vision-brooks'
 import { assertFeatureAccess } from '../membership/access.js'
 import type { SessionRecord } from '../users.js'
+import { getPlaybookRow, publishedPlaybooks } from './playbookStore.js'
+import type { LoadedPlaybook } from './playbookStore.js'
 import {
   discipline, findOwner, getOpportunity, getSettings, ladder, listOpportunities,
   linkEventQuote, monitor, resetSettings, saveSettings, toOpportunity, transition, TransitionError,
@@ -33,10 +35,12 @@ export function registerOpportunityRoutes(app: FastifyInstance, requireSession: 
     return findOwner(session.username)
   }
 
-  function playbookParam(req: FastifyRequest): PlaybookId {
+  /** 手册存在性走加载层（DB 权威）；id 不存在 404 */
+  async function playbookParam(req: FastifyRequest): Promise<LoadedPlaybook> {
     const id = (req.params as { id: string }).id
-    if (!PLAYBOOK_IDS.includes(id as PlaybookId)) throw error(404, 'not_found')
-    return id as PlaybookId
+    const row = await getPlaybookRow(id)
+    if (row === undefined) throw error(404, 'not_found')
+    return row
   }
 
   function optional<T extends string>(values: readonly T[], raw: string | undefined, parse: (v: string) => T): T | undefined {
@@ -44,31 +48,36 @@ export function registerOpportunityRoutes(app: FastifyInstance, requireSession: 
     return parse(raw)
   }
 
-  // ---- 手册定义 + 当前用户设置与监控状态 ----
+  // ---- 手册定义（已发布，含文档） + 当前用户设置与监控状态 ----
   app.get(PATH + '/playbooks', async (req) => {
     const ownerId = await owner(req)
+    const books = await publishedPlaybooks()
     return {
-      playbooks: PLAYBOOK_IDS.map((id) => PLAYBOOKS[id]),
-      settings: await Promise.all(PLAYBOOK_IDS.map(async (playbookId) => ({
-        ...await getSettings(ownerId, playbookId), playbookId,
+      playbooks: books.map((book) => ({ ...book.definition!, docMd: book.docMd })),
+      settings: await Promise.all(books.map(async (book) => ({
+        ...await getSettings(ownerId, book.id), playbookId: book.id,
       }))),
     }
   })
 
   app.get(PATH + '/playbooks/:id/settings', async (req) => {
-    return { settings: await getSettings(await owner(req), playbookParam(req)) }
+    const book = await playbookParam(req)
+    return { settings: await getSettings(await owner(req), book.id) }
   })
 
   app.put(PATH + '/playbooks/:id/settings', async (req) => {
     const ownerId = await owner(req)
-    const playbookId = playbookParam(req)
-    const parsed = PlaybookSettingsSchema.safeParse({ ...(req.body as Record<string, unknown>), playbookId })
+    const book = await playbookParam(req)
+    if (book.status !== 'published') throw error(409, 'playbook_not_published')
+    const parsed = PlaybookSettingsSchema.safeParse({ ...(req.body as Record<string, unknown>), playbookId: book.id })
     if (!parsed.success) throw error(400, 'validation_failed')
-    return { settings: await saveSettings(ownerId, playbookId, parsed.data) }
+    return { settings: await saveSettings(ownerId, book.id, parsed.data) }
   })
 
   app.post(PATH + '/playbooks/:id/reset', async (req) => {
-    return { settings: await resetSettings(await owner(req), playbookParam(req)) }
+    const book = await playbookParam(req)
+    if (book.status !== 'published') throw error(409, 'playbook_not_published')
+    return { settings: await resetSettings(await owner(req), book.id) }
   })
 
   // ---- 机会流（status/playbook/symbol/since/limit 过滤 + meta.discipline + meta.monitor） ----
@@ -78,19 +87,20 @@ export function registerOpportunityRoutes(app: FastifyInstance, requireSession: 
     const now = Date.now()
     const result = await listOpportunities(ownerId, {
       status: optional<OpportunityStatus>(OPPORTUNITY_STATUSES, query.status, (v) => v as OpportunityStatus),
-      playbookId: optional(PLAYBOOK_IDS, query.playbook, (v) => v as PlaybookId),
+      playbookId: query.playbook as PlaybookId | undefined,
       symbol: query.symbol,
       since: query.since !== undefined && Number.isFinite(Number(query.since)) ? Number(query.since) : undefined,
       limit: query.limit !== undefined && Number.isFinite(Number(query.limit)) ? Number(query.limit) : undefined,
     })
+    // 纪律计数按已发布手册逐本返回（内置两本已播种发布，键向后兼容）
+    const books = await publishedPlaybooks()
+    const disciplineEntries = await Promise.all(books.map(async (book) =>
+      [book.id, await discipline(ownerId, book.id, now)] as const))
     return {
       opportunities: result.opportunities.map(toOpportunity),
       next: result.next,
       meta: {
-        discipline: {
-          'event-contract': await discipline(ownerId, 'event-contract', now),
-          perpetual: await discipline(ownerId, 'perpetual', now),
-        },
+        discipline: Object.fromEntries(disciplineEntries),
         monitor: await monitor(ownerId, now),
       },
     }
