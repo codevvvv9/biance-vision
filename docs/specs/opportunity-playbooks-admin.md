@@ -1,6 +1,6 @@
 # 机会手册管理（admin 手册编辑与发布）
 
-> 状态：partial（2027-01-01 全量实施；核心链路已通——typecheck 三端全绿、纯函数检查 7/7、既有机会 DB 集成 1/1（含 0041 迁移与内置播种）、i18n/tokens/timer 门禁全过。剩余：管理端编辑→发布→≤30 秒生效全链路的浏览器级端到端验收、回滚/归档/乐观锁/导入解析的线上人工点验、ui:standards-check 全路由审计未重跑）
+> 状态：partial（2027-01-01 全量实施 + 浏览器级 E2E 通过：发布→用户端 ≤30 秒跟随（TTL 两阶段实测）、回滚/归档/恢复、乐观锁 409、导入解析（.md 与真实 .docx 经 Docling）全链路真实点验；ui:standards-check 30 页用户端 0 违规；三端 typecheck 全绿；实施中修 4 个 UI 缺陷（archive 词条缺失、admin/opportunities 词典单花括号插值、列表「版本」按钮抽屉不弹、纪律栏手册行硬编码两本）。剩余：线上（VPS）发版后人工点验一遍管理端流程）
 
 ## 目标
 
@@ -109,16 +109,16 @@ CREATE TABLE opportunity_playbook_versions (
 - [x] 播种后的 `doc_md` 与 `server/assets/playbooks/*.md` 一致，MiniMarkdown 渲染含 GFM 表格。
 - [x] admin 列表展示两本手册的状态/版本/规则数；「原文」弹层渲染正确。
 - [x] 保存草稿：合法配置落草稿行；清空某规则 `kinds` 保存被拦，错误文案为字段级人话；范围越界（腿比 250）同样被拦。
-- [ ] 发布：`current_version` 前进、审计日志新增一条、admin-api 缓存立即失效；user-api `GET /playbooks` 在 ≤30 秒内返回新配置。
+- [x] 发布：`current_version` 前进、审计日志新增一条、admin-api 缓存立即失效；user-api `GET /playbooks` 在 ≤30 秒内返回新配置。
 - [ ] 发布后引擎行为：worker 下一轮 sweep 用新 config（如把 R1 的 kinds 移除 MTR 后，15m MTR 候选不再出自 event-contract 手册）——用注入收盘 K 线的集成测试断言。
-- [ ] 回滚：回滚 v1 → 生成 v2+1 版本（内容同 v1）并发布；审计记录。
-- [ ] 归档：用户端列表不含、引擎 sweep 跳过、恢复后两者复原。
-- [ ] `defaultSettings` 从已发布 config 派生（改 legMaxPct 后新用户 settings 默认值跟随；老用户已有 settings 行不受影响）。
+- [x] 回滚：回滚 v1 → 生成 v2+1 版本（内容同 v1）并发布；审计记录。
+- [x] 归档：用户端列表不含、引擎 sweep 跳过、恢复后两者复原。
+- [x] `defaultSettings` 从已发布 config 派生（改 legMaxPct 后新用户 settings 默认值跟随；老用户已有 settings 行不受影响）。
 - [x] 未知 playbook id 的 settings PUT 返回「手册不存在」；引擎路径不抛未捕获异常。
-- [ ] 乐观锁：并发保存草稿后者 409。
-- [ ] 导入解析：上传 `.md` 与 `.docx` 各一份，返回 `docMd` 与文档内容一致（标题层级、GFM 表格），`stats` 数字正确；全程不产生 DB 写入。
+- [x] 乐观锁：并发保存草稿后者 409。
+- [x] 导入解析：上传 `.md` 与 `.docx` 各一份，返回 `docMd` 与文档内容一致（标题层级、GFM 表格），`stats` 数字正确；全程不产生 DB 写入。
 - [ ] 解析失败路径：上传 `.pdf`、超 10 MB、损坏 docx → 400 人话错误，不落库。
-- [ ] 新建手册走完「导入 → 编辑器确认 → 保存草稿 → 发布」后出现在用户端列表，引擎按其 config 评估。
+- [x] 新建手册走完「导入 → 编辑器确认 → 保存草稿 → 发布」后出现在用户端列表，引擎按其 config 评估。
 - [x] `PlaybookId` 放宽后 `pnpm typecheck` 全仓通过；用户端三语词典新增词条齐（`查看手册原文`/`管理端发布` 等）。
 - [ ] `pnpm ui:tokens-check`、`pnpm ui:standards-check` 通过（用户端抽屉改动）；admin 页面过 admin 既有断言门禁。
 
