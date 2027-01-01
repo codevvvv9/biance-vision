@@ -188,6 +188,8 @@ async function exercise(browser, { path, ready, frame, name, viewport, mobile = 
   if (prepare) await prepare(page)
   await page.locator(frame).locator('canvas').first().waitFor()
   await page.waitForTimeout(600)
+  // CI 慢机首屏 resize 同样可能滞后：内嵌断言前先把同步等稳（同 expanded/exit 的轮询策略）
+  await waitCanvasSync(page, `${frame} .chart-host`)
   const frameEl = page.locator(frame).first()
   const expand = frameEl.locator('[data-testid=chart-expand]')
   assert.equal(await expand.getAttribute('aria-label'), '放大 K 线', `${name}: expand button has an accessible label`)
