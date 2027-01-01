@@ -163,6 +163,23 @@ const canvasSync = (page, scope) => page.evaluate((sel) => {
   return bad.length === 0 ? 'ok' : `${bad.length} canvas(es) out of sync, e.g. ${bad[0].width}x${bad[0].height}@${bad[0].style.width}x${bad[0].style.height} dpr ${dpr}`
 }, scope)
 
+/**
+ * CI 慢机上 klinecharts 搬入浮层后的 ResizeObserver 重绘可能晚于固定等待
+ * （结构预警详情页组件最多，只有它在 GitHub runner 上偶发「y-axis sizing」；
+ * 本地 dev 从不复现）。把固定等待 + 单次快照改成轮询等待同步（5 秒上限），
+ * 超时才让断言拿到真实偏差——时序竞态变确定性（PR#96 同一手法）。
+ */
+const waitCanvasSync = async (page, scope, timeoutMs = 5000) => {
+  const deadline = Date.now() + timeoutMs
+  let last = 'not run'
+  while (Date.now() < deadline) {
+    last = await canvasSync(page, scope)
+    if (last === 'ok') return last
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  }
+  return last
+}
+
 /** 放大 → 断言 → 退出 → 断言 */
 async function exercise(browser, { path, ready, frame, name, viewport, mobile = false, closeWithButton = false, prepare }) {
   const page = await makePage(browser, { viewport, mobile })
@@ -193,7 +210,7 @@ async function exercise(browser, { path, ready, frame, name, viewport, mobile = 
   assert.equal(box.h, viewport.height, `${name}: overlay spans the viewport height`)
   assert.ok(await page.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'chart-focus'), `${name}: focus moves into the overlay`)
   assert.match((await focus.locator('.chart-frame-hint').innerText()).replace(/\s+/g, ''), /Esc/, `${name}: overlay shows the Esc hint`)
-  assert.equal(await canvasSync(page, '[data-testid=chart-focus-body] .chart-host'), 'ok', `${name}: expanded canvases match their CSS size (y-axis sizing regression)`)
+  assert.equal(await waitCanvasSync(page, '[data-testid=chart-focus-body] .chart-host'), 'ok', `${name}: expanded canvases match their CSS size (y-axis sizing regression)`)
   const focusBody = await focus.locator('.chart-focus-body').evaluate((el) => Math.round(el.getBoundingClientRect().height))
   record('放大', `${name}：浮层 ${box.w}×${box.h}，图区高 ${focusBody}px，同一节点搬入`)
 
@@ -203,7 +220,7 @@ async function exercise(browser, { path, ready, frame, name, viewport, mobile = 
   assert.equal(await focus.evaluate((el) => getComputedStyle(el).visibility), 'hidden', `${name}: overlay hidden after exit`)
   assert.equal(await page.evaluate((h) => h.isConnected && h.closest('[data-testid=chart-focus]') === null, hostHandle), true, `${name}: chart node returned to its inline slot`)
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'chart-expand', `${name}: focus returns to the expand button`)
-  assert.equal(await canvasSync(page, '.chart-frame:not([data-expanded=true]) .chart-host'), 'ok', `${name}: canvases back in sync after exit`)
+  assert.equal(await waitCanvasSync(page, '.chart-frame:not([data-expanded=true]) .chart-host'), 'ok', `${name}: canvases back in sync after exit`)
   record('退出', `${name}：${closeWithButton ? '收起按钮' : 'Esc'} 退出，节点回原位，焦点归还`)
   return page
 }
