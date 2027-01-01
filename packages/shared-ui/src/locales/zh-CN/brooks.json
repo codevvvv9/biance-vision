@@ -32,11 +32,10 @@
   "titleScale": "（尺度 k={{k}}）",
   "note": "只识别结构 · 不预测涨跌 · 仅收盘K线计入信号",
   "ai": {
-    "button": "🤖 AI 解读",
+    "button": "AI 解读",
     "hintOk": "把当前结构摘要发给 AI 助手，按 Brooks 框架解读",
     "hintNo": "AI 未配置（需超管在「AI 设置」中完成配置）"
   },
-  "fullscreen": "全屏查看价格行为结构（放大后自动显示更多标注）",
   "refresh": "刷新",
   "loading": "加载 {{symbol}} K 线…",
   "loadFailed": "K 线加载失败",
@@ -98,7 +97,7 @@
     ],
     "aiTitle": "AI 联动",
     "aiList": [
-      "🤖 AI 解读：把当前结构摘要一键发给 AI 助手，按 Brooks 框架解读（需超管配置 AI）。",
+      "AI 解读：把当前结构摘要一键发给 AI 助手，按 Brooks 框架解读（需超管配置 AI）。",
       "/brooks 币 周期：AI 聊天里的斜杠命令（如 /brooks BTC 1h），直接输出结构识别结果；自然语言问「BTC 现在什么结构」时 AI 也会自动调用结构引擎工具。"
     ],
     "scaleTitle": "摆动尺度 k",

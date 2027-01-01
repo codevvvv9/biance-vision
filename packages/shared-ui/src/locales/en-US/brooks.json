@@ -32,11 +32,10 @@
   "titleScale": "(scale k={{k}})",
   "note": "Structure only · No direction forecast · Closed bars only",
   "ai": {
-    "button": "🤖 AI read",
+    "button": "AI read",
     "hintOk": "Send the current structure summary to the AI assistant for a Brooks-framework read",
     "hintNo": "AI not configured (a superadmin must configure it in AI Settings)"
   },
-  "fullscreen": "Show price action structure full screen (more overlays appear when zoomed)",
   "refresh": "Refresh",
   "loading": "Loading {{symbol}} candles…",
   "loadFailed": "Failed to load candles",
@@ -98,7 +97,7 @@
     ],
     "aiTitle": "AI integration",
     "aiList": [
-      "🤖 AI read: one-click send of the current structure summary to the AI assistant for a Brooks-framework interpretation (requires AI configured by a superadmin).",
+      "AI read: one-click send of the current structure summary to the AI assistant for a Brooks-framework interpretation (requires AI configured by a superadmin).",
       "/brooks PAIR TIMEFRAME: a slash command in AI chat (e.g. /brooks BTC 1h) that outputs the structure read directly; asking naturally \"what structure is BTC in now\" also triggers the structure engine tool."
     ],
     "scaleTitle": "Swing scale k",

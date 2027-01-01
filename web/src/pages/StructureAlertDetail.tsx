@@ -82,10 +82,15 @@ export default function StructureAlertDetail({ id, onClose }: { id: string; onCl
           <div><dt>{t('brooks:swingScale')}</dt><dd>{structureAlertScaleLabel(t, swingK)} · k={swingK}</dd></div>
           <div><dt>{t('structure.version')}</dt><dd>{event.engineVersion}</dd></div>
         </dl>
-        {bars.length > 0 && <div className="structure-alert-chart">
-          <BrooksChart bars={bars} analysis={analysis} upColor={upColor} highlightTime={event.openTime}
-            display={{ swings: true, legs: false, ema: false, io: false, signals: true, regime: false }} />
-        </div>}
+        {bars.length > 0 && <BrooksChart bars={bars} analysis={analysis} upColor={upColor} highlightTime={event.openTime}
+          display={{ swings: true, legs: false, ema: false, io: false, signals: true, regime: false }}
+          frame={{
+            className: 'structure-alert-chart',
+            symbol: event.rule.symbol,
+            interval: event.interval,
+            focusTitle: event.rule.symbol,
+            focusSubtitle: formatStructureAlert(t, event),
+          }} />}
       </>}
       {error ? <p role="alert">{t(`structure.${error}`)}</p>
         : bars.length === 0 && <p role="status">{t('structure.loading')}</p>}

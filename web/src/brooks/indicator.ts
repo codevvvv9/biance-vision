@@ -5,9 +5,10 @@
  * - zigzag 腿连线 + 摆动点标签（HH/HL/LH/LL）
  * - 内包/外包标记（i / O / ii / oo / ioi）
  * - 信号三角标 + 短标签（H2、楔顶、MTR…）
- * - 右上角 Always In 方向水印
- * - 证据联动高亮竖带（highlightTime）与关键价位虚线（levels，止损/强平/执行价）：
- *   这两项无需分析结果，供研究工作台叠加使用
+ * - 证据联动高亮竖带（highlightTime）与关键价位线（levels，止损/强平/执行价）：
+ *   这两项无需分析结果，供研究工作台叠加使用；价签贴在图表区右缘、彼此与最新价错开，
+ *   图里不再出现左对齐长文字（贴边会被裁、会压标注）
+ * Always In 方向不画在画布上，由 ChartFrame 图例行以标签显示（可翻译、不压图）
  * 分析结果通过 extendData 注入；只绘制可见范围附近，千根K线无压力。
  */
 
@@ -19,6 +20,8 @@ import type { BrooksAnalysis, BrooksDisplay, RegimeType } from 'biance-vision-br
 export interface BrooksChartLevel {
   price: number
   label: string
+  /** 线与价签颜色：默认青；amber = 入场参考，down = 失效位 / 初始止损 */
+  tone?: 'cyan' | 'amber' | 'down'
 }
 
 export interface BrooksExtendData {
@@ -34,6 +37,11 @@ export interface BrooksExtendData {
 const C = {
   cyan: '#00e5ff',
   amber: '#ffb020',
+  amberTag: '#f0b90b',
+  downTag: '#ff4d6a',
+  cyanTag: '#00e5ff',
+  amberLine: 'rgba(240,185,11,.85)',
+  downLine: 'rgba(255,77,106,.85)',
   purple: '#7c5cff',
   gray: '#8ea0c2',
   dim: '#5a6b8c',
@@ -49,8 +57,13 @@ const REGIME_STRIP: Record<RegimeType, string> = {
   barbwire: 'rgba(124,92,255,.75)',
 }
 
-const FONT = '10px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif'
-const FONT_BOLD = 'bold 10px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif'
+const FONT = '12px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif'
+const FONT_LEVEL = 'bold 12px ui-monospace, "SF Mono", Menlo, monospace'
+const FONT_LABEL = 'bold 12px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif'
+/** 价签：高度 / 圆角 / 与相邻价签、最新价的最小间距 */
+const TAG_H = 20
+const TAG_GAP = 22
+const ON_ACCENT = '#06121f'
 
 function drawBrooks(
   ctx: CanvasRenderingContext2D,
@@ -79,27 +92,57 @@ function drawBrooks(
     }
   }
 
-  // ── 关键价位水平虚线 + 标签（止损/强平/执行价；超出可视区间的跳过） ──
-  if (ext.levels !== undefined) {
-    ctx.save()
-    ctx.font = FONT
-    ctx.textAlign = 'left'
+  // ── 关键价位线 + 右缘价签（止损/强平/执行价；超出可视区间的跳过） ──
+  // 价签彼此、与最新价之间至少隔 TAG_GAP：挤在一起时上下错开；最新价那一档是库自己画的，不能动
+  if (ext.levels !== undefined && ext.levels.length > 0) {
+    const tags: { y: number; text: string; bg: string }[] = []
     for (const lv of ext.levels) {
       if (!Number.isFinite(lv.price)) continue
       const py = y(lv.price)
       if (py < 0 || py > bounding.height) continue
-      ctx.strokeStyle = 'rgba(0,229,255,0.75)'
+      const tone = lv.tone ?? 'cyan'
+      const color = tone === 'amber' ? C.amberLine : tone === 'down' ? C.downLine : 'rgba(0,229,255,0.75)'
+      ctx.save()
+      ctx.strokeStyle = color
       ctx.lineWidth = 1
       ctx.setLineDash([5, 4])
       ctx.beginPath()
       ctx.moveTo(0, py)
       ctx.lineTo(bounding.width, py)
       ctx.stroke()
-      ctx.setLineDash([])
-      ctx.fillStyle = 'rgba(0,229,255,0.95)'
-      ctx.fillText(`${lv.label} ${lv.price}`, 6, py - 4)
+      ctx.restore()
+      tags.push({ y: py, text: lv.price.toLocaleString('en-US', { maximumFractionDigits: 1 }), bg: tone === 'amber' ? C.amberTag : tone === 'down' ? C.downTag : C.cyanTag })
     }
-    ctx.restore()
+    if (tags.length > 0) {
+      const last = kLineDataList[kLineDataList.length - 1]
+      const lastY = last ? y(last.close) : Number.NaN
+      if (Number.isFinite(lastY) && lastY >= -TAG_GAP && lastY <= bounding.height + TAG_GAP) {
+        for (const tg of tags) if (Math.abs(tg.y - lastY) < TAG_GAP) tg.y = lastY + (tg.y >= lastY ? TAG_GAP : -TAG_GAP)
+      }
+      tags.sort((m, n) => m.y - n.y)
+      for (let i = 1; i < tags.length; i++) if (tags[i].y - tags[i - 1].y < TAG_GAP) tags[i].y = tags[i - 1].y + TAG_GAP
+      const maxY = bounding.height - TAG_H / 2 - 2
+      for (let i = tags.length - 1; i >= 0; i--) {
+        if (tags[i].y > maxY) tags[i].y = maxY
+        if (i > 0 && tags[i - 1].y > tags[i].y - TAG_GAP) tags[i - 1].y = tags[i].y - TAG_GAP
+      }
+      ctx.save()
+      ctx.font = FONT_LEVEL
+      ctx.textAlign = 'right'
+      ctx.textBaseline = 'middle'
+      for (const tg of tags) {
+        const w = ctx.measureText(tg.text).width + 12
+        const x0 = bounding.width - w - 2
+        ctx.fillStyle = tg.bg
+        ctx.beginPath()
+        if (typeof ctx.roundRect === 'function') ctx.roundRect(x0, tg.y - TAG_H / 2, w, TAG_H, 5)
+        else ctx.rect(x0, tg.y - TAG_H / 2, w, TAG_H)
+        ctx.fill()
+        ctx.fillStyle = ON_ACCENT
+        ctx.fillText(tg.text, x0 + w - 6, tg.y + 0.5)
+      }
+      ctx.restore()
+    }
   }
 
   if (!a) return
@@ -112,6 +155,8 @@ function drawBrooks(
   const down = ext.upColor === 'red' ? '#00d68f' : '#ff4d6a'
   const from = Math.max(0, visibleRange.from - 80)
   const to = Math.min(barCount - 1, visibleRange.to + 80)
+  // 文字标注先收集、最后统一避让绘制
+  const labels: { text: string; x: number; y: number; color: string; priority: number; anchor: number }[] = []
 
   // ── 顶部市场状态条 ────────────────────────────────────────────
   if (d.regime) {
@@ -188,32 +233,18 @@ function drawBrooks(
   }
   if (d.swings && pxPerBar >= 5) {
     const nodesOnly = pxPerBar < 9
-    ctx.save()
-    ctx.font = 'bold 11px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif'
-    ctx.textAlign = 'center'
-    ctx.lineJoin = 'round'
     for (const s of a.swings) {
       if (s.index < from || s.index > to || s.label === '') continue
       if (nodesOnly && !nodeIdx.has(s.index)) continue
-      const px = x(s.index)
-      const py = s.kind === 'high' ? y(s.price) - 15 : y(s.price) + 20
       const bullish = s.label === 'HH' || s.label === 'HL'
-      ctx.strokeStyle = 'rgba(6, 12, 26, 0.85)'
-      ctx.lineWidth = 3
-      ctx.strokeText(s.label, px, py)
-      ctx.fillStyle = bullish ? up : down
-      ctx.fillText(s.label, px, py)
+      labels.push({ text: s.label, x: x(s.index), y: s.kind === 'high' ? y(s.price) - 15 : y(s.price) + 20, color: bullish ? up : down, priority: 2, anchor: s.index })
     }
-    ctx.restore()
   }
 
   // ── 内包/外包标记 ────────────────────────────────────────────
   // 密集视图先丢弃单根 i/O（噪音最多），只保留 ii/oo/iii/ioi 序列形态
   if (d.io && pxPerBar >= 6) {
     const majorOnly = pxPerBar < 9
-    ctx.save()
-    ctx.font = FONT
-    ctx.textAlign = 'center'
     for (let i = from; i <= to; i++) {
       const f = a.features[i]
       if (!f) continue
@@ -225,16 +256,11 @@ function drawBrooks(
       else if (!majorOnly && f.isOutside) tag = 'O'
       else if (!majorOnly && f.isInside) tag = 'i'
       if (tag === '') continue
-      ctx.strokeStyle = 'rgba(6, 12, 26, 0.8)'
-      ctx.lineWidth = 2.5
-      ctx.strokeText(tag, x(i), y(f.high) - 5)
-      ctx.fillStyle = f.isII || f.isOO ? C.amber : C.dim
-      ctx.fillText(tag, x(i), y(f.high) - 5)
+      labels.push({ text: tag, x: x(i), y: y(f.high) - 5, color: f.isII || f.isOO ? C.amber : C.dim, priority: 3, anchor: i })
     }
-    ctx.restore()
   }
 
-  // ── 信号三角标 + 标签 ────────────────────────────────────────
+  // ── 信号三角标 + 标签（三角立即画，文字参与避让） ──────────────────
   if (d.signals) {
     ctx.save()
     for (const s of a.signals) {
@@ -257,15 +283,7 @@ function drawBrooks(
         ctx.lineTo(px + 5.5, py + 3)
         ctx.closePath()
         ctx.fill()
-        if (withText) {
-          ctx.font = 'bold 11px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif'
-          ctx.textAlign = 'center'
-          ctx.strokeStyle = 'rgba(6, 12, 26, 0.85)'
-          ctx.lineWidth = 3
-          ctx.strokeText(s.label, px, py + 15)
-          ctx.fillStyle = col
-          ctx.fillText(s.label, px, py + 15)
-        }
+        if (withText) labels.push({ text: s.label, x: px, y: py + 15, color: col, priority: 1, anchor: s.index })
       } else if (s.direction === 'bear') {
         const py = y(bar.high) - 10
         ctx.moveTo(px, py + 6)
@@ -273,15 +291,7 @@ function drawBrooks(
         ctx.lineTo(px + 5.5, py - 3)
         ctx.closePath()
         ctx.fill()
-        if (withText) {
-          ctx.font = 'bold 11px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif'
-          ctx.textAlign = 'center'
-          ctx.strokeStyle = 'rgba(6, 12, 26, 0.85)'
-          ctx.lineWidth = 3
-          ctx.strokeText(s.label, px, py - 8)
-          ctx.fillStyle = col
-          ctx.fillText(s.label, px, py - 8)
-        }
+        if (withText) labels.push({ text: s.label, x: px, y: py - 8, color: col, priority: 1, anchor: s.index })
       } else {
         ctx.arc(px, y(bar.high) - 10, 3, 0, Math.PI * 2)
         ctx.fill()
@@ -290,19 +300,33 @@ function drawBrooks(
     ctx.restore()
   }
 
-  // ── Always In 水印 ───────────────────────────────────────────
-  const ai = a.alwaysIn
-  if (ai.direction !== 'neutral') {
+  // ── 文字标注避让：优先级 信号(1) > 摆动点(2) > 内外包(3)，同级里离关注点（证据高亮 / 可见区最右）近的先画；
+  //    与已画标注的包围盒相交的不再画——图里不出现压字 ──
+  if (labels.length > 0) {
+    let focusIdx = to
+    if (ext.highlightTime !== undefined && ext.highlightTime !== null) {
+      const hi = kLineDataList.findIndex((k) => k.timestamp === ext.highlightTime)
+      if (hi >= 0) focusIdx = hi
+    }
+    labels.sort((m, n) => m.priority - n.priority || Math.abs(m.anchor - focusIdx) - Math.abs(n.anchor - focusIdx))
     ctx.save()
-    ctx.font = FONT_BOLD
-    ctx.textAlign = 'right'
-    ctx.fillStyle = ai.direction === 'bull' ? up : down
-    ctx.globalAlpha = 0.9
-    ctx.fillText(
-      `Always In：${ai.direction === 'bull' ? '多头' : '空头'}（第 ${ai.sinceIndex + 1} 根起）`,
-      bounding.width - 10,
-      18,
-    )
+    ctx.font = FONT_LABEL
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    ctx.lineJoin = 'round'
+    const placed: { x1: number; y1: number; x2: number; y2: number }[] = []
+    for (const lb of labels) {
+      const half = ctx.measureText(lb.text).width / 2 + 2
+      if (lb.x - half < 0 || lb.x + half > bounding.width) continue
+      const box = { x1: lb.x - half, y1: lb.y - 12, x2: lb.x + half, y2: lb.y + 4 }
+      if (placed.some((b) => box.x1 < b.x2 && box.x2 > b.x1 && box.y1 < b.y2 && box.y2 > b.y1)) continue
+      placed.push(box)
+      ctx.strokeStyle = 'rgba(6, 12, 26, 0.85)'
+      ctx.lineWidth = 3
+      ctx.strokeText(lb.text, lb.x, lb.y)
+      ctx.fillStyle = lb.color
+      ctx.fillText(lb.text, lb.x, lb.y)
+    }
     ctx.restore()
   }
 }

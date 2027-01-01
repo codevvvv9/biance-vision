@@ -44,11 +44,10 @@
   "titleScale": "（尺度 k={{k}}）",
   "note": "只識別結構 · 不預測漲跌 · 僅收盤K線計入訊號",
   "ai": {
-    "button": "🤖 AI 解讀",
+    "button": "AI 解讀",
     "hintOk": "把當前結構摘要發給 AI 助手，按 Brooks 框架解讀",
     "hintNo": "AI 未配置（需超管在「AI 設定」中完成配置）"
   },
-  "fullscreen": "全屏檢視價格行為結構（放大後自動顯示更多標註）",
   "refresh": "重新整理",
   "loading": "載入 {{symbol}} K 線…",
   "loadFailed": "K 線載入失敗",
@@ -110,7 +109,7 @@
     ],
     "aiTitle": "AI 聯動",
     "aiList": [
-      "🤖 AI 解讀：把當前結構摘要一鍵發給 AI 助手，按 Brooks 框架解讀（需超管配置 AI）。",
+      "AI 解讀：把當前結構摘要一鍵發給 AI 助手，按 Brooks 框架解讀（需超管配置 AI）。",
       "/brooks 幣週期：AI 聊天裡的斜槓命令（如 /brooks BTC 1h），直接輸出結構識別結果；自然語言問「BTC 現在什麼結構」時 AI 也會自動呼叫結構引擎工具。"
     ],
     "scaleTitle": "擺動尺度 k",

@@ -1,0 +1,195 @@
+/* K 线外壳（ChartFrame）：图例行 + 放大按钮 + 专注浮层。全站六处 K 线共用，
+   规范见 docs/ui-style-guide.md §8.1。颜色/字号/间距/圆角只用 tokens 变量。 */
+
+.chart-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: chart-frame;
+  /* 图区高度默认值：各页面按自己的外壳类覆盖（如 .brooks-chart-frame { --chart-body-h: 580px }） */
+  --chart-body-h: 440px;
+}
+/* 裸外壳：页面自己已经是面板（大盘总览），外壳不再画边和底 */
+.chart-frame--bare { background: transparent; border: 0; border-radius: 0; }
+
+/* 面板头：有面板头的页面放标题与工具，放大按钮在右端 */
+.chart-frame-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.chart-frame--bare > .chart-frame-head { padding: 0; border-bottom: 0; }
+.chart-frame-actions { display: flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
+
+/* 图例行：交易对 · 周期 · 标签 · 读数（最多两行） */
+.chart-frame-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  flex-wrap: wrap;
+  min-height: 36px;
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--text-1);
+}
+.chart-frame-symbol { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.chart-frame-interval {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+  background: var(--bg-2);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-1) var(--sp-2);
+  white-space: nowrap;
+}
+.chart-frame-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--sp-2);
+  border-radius: 999px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.chart-frame-tag.bull { color: var(--up); background: var(--up-soft); }
+.chart-frame-tag.bear { color: var(--down); background: var(--down-soft); }
+.chart-frame-readout {
+  display: inline-flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+.chart-frame-readout i { font-style: normal; color: var(--text-2); margin-right: var(--sp-1); }
+.chart-frame-readout b { font-weight: 600; }
+.chart-frame-readout b.up { color: var(--up); }
+.chart-frame-readout b.down { color: var(--down); }
+/* 窄图：< 640px 先去掉「量」与额外读数，给交易对和价格让位 */
+@container (max-width: 640px) {
+  .chart-frame-readout .vol,
+  .chart-frame-readout .extra { display: none; }
+}
+.chart-frame-grow { flex: 1 1 0; min-width: 0; }
+.chart-frame-hint { color: var(--text-2); white-space: nowrap; }
+.chart-frame-hint kbd {
+  font-family: var(--mono);
+  color: var(--text-1);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--sp-1);
+  margin: 0 var(--sp-1);
+}
+
+/* 放大按钮：始终可见（手机没有悬停，这是看 K 线的主入口） */
+.chart-expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-2);
+  color: var(--text-1);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+  flex: none;
+}
+.chart-expand:hover { border-color: var(--line-3); color: var(--text); }
+.chart-expand--close { border-color: transparent; background: transparent; }
+.chart-expand--close:hover { background: var(--bg-3); }
+@media (pointer: coarse), (max-width: 480px) {
+  .chart-expand { width: 44px; height: 44px; }
+}
+
+/* 图区高度只由各页面的 --chart-body-h 决定（面板头 / 图例行 / 脚注换行都在图区之外，不挤图）；
+   放大态的图区则撑满视口剩余高度 */
+.chart-frame > .chart-frame-body { position: relative; flex: none; height: var(--chart-body-h); min-width: 0; }
+.chart-host { width: 100%; height: 100%; }
+/* 手机内嵌预览：只留时间与收盘价，开高低与脚注图例进放大态再看（放大态里全显示） */
+@container chart-frame (max-width: 480px) {
+  .chart-frame-readout .ohl { display: none; }
+}
+@container chart-frame (max-width: 360px) {
+  .chart-frame-readout .t { display: none; }
+}
+@media (max-width: 480px) {
+  .chart-frame > .chart-frame-foot { display: none; }
+}
+
+/* 脚注图例 */
+.chart-frame-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-1) var(--sp-4);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+  flex-wrap: wrap;
+}
+.chart-legend i { display: inline-block; width: 14px; border-top: 2px dashed; vertical-align: middle; margin-right: var(--sp-1); }
+.chart-legend.tone-amber i { border-color: var(--amber); }
+.chart-legend.tone-down i { border-color: var(--down); }
+.chart-legend.tone-cyan i { border-color: var(--cyan); }
+.chart-legend.tone-ema i { border-top-style: solid; border-color: var(--blue); }
+.chart-legend.tone-sig i { border: 0; width: 8px; height: 8px; border: 1px solid var(--amber); background: var(--amber-soft); }
+.chart-legend .mono { font-family: var(--mono); color: var(--text-1); }
+
+/* 专注浮层：盖满视口，层叠在弹层(61)/工作台抽屉(115)/工作台弹层(120)之上、Toast(200)之下 */
+.chart-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-0);
+  outline: none;
+  container-type: inline-size;
+  visibility: hidden;
+  pointer-events: none;
+}
+.chart-focus.is-open { visibility: visible; pointer-events: auto; }
+.chart-focus-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 56px;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-6);
+  border-bottom: 1px solid var(--line);
+  flex-wrap: nowrap;
+}
+.chart-focus-title { display: grid; flex: 1 1 auto; min-width: 0; }
+.chart-focus-title strong { font-size: 16px; font-weight: 600; color: var(--text); letter-spacing: 0.02em; }
+.chart-focus-title span { font-size: 13px; color: var(--text-2); }
+.chart-focus-body { position: relative; flex: 1 1 auto; min-height: 0; background: var(--bg-1); }
+.chart-focus .chart-frame-strip,
+.chart-focus .chart-frame-foot { background: var(--bg-1); }
+/* 浏览器全屏时同样铺满 */
+.chart-focus:fullscreen { width: 100%; height: 100%; }
+@media (max-width: 480px) {
+  .chart-focus-head { padding-left: var(--sp-4); }
+  .chart-frame-hint { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chart-focus.is-open { animation: chart-focus-in 200ms ease-out; }
+  @keyframes chart-focus-in {
+    from { opacity: 0; transform: scale(0.985); }
+    to { opacity: 1; transform: none; }
+  }
+}

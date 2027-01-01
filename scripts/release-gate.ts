@@ -21,6 +21,8 @@ const steps: Step[] = [
   { name: 'typecheck（全仓）', cmd: 'pnpm typecheck' },
   // T1（交易机会方案）：setInterval 禁用守卫，紧跟 typecheck 之后
   { name: 'setInterval 禁用守卫（timer:check）', cmd: 'pnpm timer:check' },
+  // UI 基础变量守卫（docs/ui-style-guide.md §1–§3）：写死色值/未定义变量/小字号/非刻度间距
+  { name: 'UI 基础变量守卫（ui:tokens-check）', cmd: 'pnpm ui:tokens-check' },
   // P0-4：安全专项（Q 快赢+P0 来源/CSRF/requestId/错误契约；无 DB 依赖不随 GATE_SKIP_DB 跳过）
   { name: '安全专项门禁（security:gate-check）', cmd: 'pnpm security:gate-check' },
   { name: '结构引擎因果性（456 项）', cmd: 'pnpm brooks:causality' },
@@ -47,7 +49,9 @@ const steps: Step[] = [
   { name: '官网生产构建', cmd: 'pnpm build:website' },
   { name: '管理端受控浏览器回归', cmd: 'pnpm --dir web test:admin' },
   { name: '结构预警与长断线浏览器回归', cmd: 'pnpm structure:ui-check' },
+  { name: 'K 线外壳与放大态浏览器回归', cmd: 'pnpm chart:ui-check' },
   { name: '交易机会浏览器验收', cmd: 'pnpm opportunities:ui-check' },
+  { name: '全站 UI 规范浏览器审计', cmd: 'pnpm ui:standards-check' },
   { name: '移动通知与移动端回归', cmd: 'pnpm mobile:check' },
   { name: 'web 生产构建', cmd: 'pnpm --dir web build' },
 ]

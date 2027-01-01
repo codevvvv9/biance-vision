@@ -52,6 +52,7 @@
     "p0:db-check": "tsx scripts/p0-db-acceptance.ts",
     "blobs:migrate": "tsx scripts/migrate-blobs-to-minio.ts",
     "check:i18n": "tsx scripts/check-i18n.ts",
+    "ui:tokens-check": "tsx scripts/check-ui-tokens.ts",
     "timer:check": "tsx scripts/check-no-setinterval.ts && tsx --test scripts/timer-selftest.ts",
     "timer:selftest": "tsx --test scripts/timer-selftest.ts",
     "errors:selftest": "tsx scripts/error-i18n-selftest.ts",
@@ -71,8 +72,10 @@
     "opportunities:check": "tsx --test scripts/opportunities-check.ts",
     "structure:db-check": "tsx --test scripts/structure-alerts-db-check.ts",
     "opportunities:db-check": "tsx --test scripts/opportunities-db-check.ts",
+    "chart:ui-check": "node scripts/qa/chart-focus-ui.mjs",
     "structure:ui-check": "node scripts/qa/structure-alerts-ui.mjs",
     "opportunities:ui-check": "node scripts/qa/opportunities-ui.mjs",
+    "ui:standards-check": "node scripts/qa/ui-standards.mjs",
     "mobile:check": "tsx --test scripts/qa/mobile-notify-check.mjs && node scripts/qa/mobile-ui.mjs && pnpm --filter biance-vision-web exec tsx tests/geo-mobile-check.ts"
   },
   "devDependencies": {

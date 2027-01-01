@@ -236,7 +236,7 @@ try {
   ]
   const routes = [
     ['/dashboard', '.market-panel'],
-    ['/brooks', '.brooks-chart-wrap'],
+    ['/brooks', '.chart-frame'],
     ['/alerts', '.alert-form'],
     ['/movers', '.mover-table'],
     ['/research?ui=legacy', '.research-mobile-tabs'],
@@ -312,14 +312,14 @@ try {
   assert.equal(await evidenceTab.getAttribute('aria-selected'), 'true')
   await page.locator('.evidence-empty').waitFor()
   await chartTab.click()
-  await page.locator('.research-grid.t-chart .research-chart-body').waitFor({ state: 'visible' })
-  const chartBox = await page.locator('.research-chart-body').boundingBox()
-  const chartDebug = await page.locator('.research-chart-body').evaluate((element) => ({
+  await page.locator('.research-grid.t-chart .research-chart-frame').waitFor({ state: 'visible' })
+  const chartBox = await page.locator('.research-chart-frame').boundingBox()
+  const chartDebug = await page.locator('.research-chart-frame').evaluate((element) => ({
     innerWidth,
     docWidth: document.documentElement.scrollWidth,
     gridDisplay: getComputedStyle(element.closest('.research-grid')).display,
     centerWidth: element.closest('.research-center').getBoundingClientRect().width,
-    chartWidth: element.closest('.research-chart').getBoundingClientRect().width,
+    chartWidth: element.getBoundingClientRect().width,
   }))
   assert.ok(chartBox && chartBox.width > 250, `legacy chart must recover its width after tab restoration: ${JSON.stringify(chartBox)} ${JSON.stringify(chartDebug)}`)
   await page.getByRole('tab', { name: '对话', exact: true }).click()

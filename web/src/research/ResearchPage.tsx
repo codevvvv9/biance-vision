@@ -35,6 +35,7 @@ import { UiModeSwitch } from './UiModeSwitch'
 import { Dropdown } from './Dropdown'
 import { Combobox } from './Combobox'
 import { useLayerFocus } from '../hooks/useLayerFocus'
+import { IconClose } from '../components/Icons'
 
 type Product = 'perp' | 'event' | 'teaching'
 type MarketType = 'spot' | 'usdm_perp'
@@ -630,30 +631,23 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
               ))}
             </div>
           )}
-          <div className="research-chart">
-            <div className="research-chart-head">
-              <strong>{symbol}</strong>
-              <span>{chartInterval} · {marketType === 'usdm_perp' ? t('research:main.marketPerp') : t('research:main.marketSpot')} · {t('research:main.closedOnly')}</span>
-              {chartLoading && <span className="muted">{t('research:main.loading')}</span>}
-              <span className="muted">{t('research:main.barsCount', { count: bars.length })}{chartAsOf !== null ? t('research:main.asOfFrozen') : ''}</span>
-            </div>
-            <div className="research-chart-body">
-              <BrooksChart
-                bars={bars}
-                analysis={chartAnalysis}
-                display={RESEARCH_DISPLAY}
-                upColor={upColor}
-                highlightTime={highlightTime}
-                levels={chartLevels}
-              />
-              {chartLoading && <div className="chart-mask">{t('research:main.loadKline', { symbol })}</div>}
-              {chartError !== '' && (
-                <div className="chart-mask error">
-                  <span>{chartError}</span>
-                </div>
-              )}
-            </div>
-          </div>
+          <BrooksChart
+            bars={bars}
+            analysis={chartAnalysis}
+            display={RESEARCH_DISPLAY}
+            upColor={upColor}
+            highlightTime={highlightTime}
+            levels={chartLevels}
+            frame={{
+              className: 'research-chart-frame',
+              symbol,
+              interval: `${chartInterval} · ${marketType === 'usdm_perp' ? t('research:main.marketPerp') : t('research:main.marketSpot')} · ${t('research:main.closedOnly')}`,
+              focusTitle: `${symbol} · ${chartInterval} · ${marketType === 'usdm_perp' ? t('research:main.marketPerp') : t('research:main.marketSpot')}`,
+              focusSubtitle: `${t('research:main.barsCount', { count: bars.length })}${chartAsOf !== null ? t('research:main.asOfFrozen') : ''}${chartAsOf !== null ? ` · ${t('research:main.chartFrozenAt', { time: new Date(chartAsOf).toLocaleString() })}` : ''}`,
+              loading: chartLoading ? t('research:main.loadKline', { symbol }) : undefined,
+              error: chartError !== '' ? <span>{chartError}</span> : undefined,
+            }}
+          />
           {activeRun?.snapshotId && (
             <p className="muted snapshot-line">
               {t('research:main.snapshotLine', { id: activeRun.snapshotId.slice(0, 8), rule: activeRun.ruleVersion ?? '-', config: activeRun.configVersion ?? '-', knowledge: activeRun.knowledgeVersion ? activeRun.knowledgeVersion.slice(0, 8) : t('research:main.noKnowledgeVersion') })}
@@ -745,7 +739,7 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
           <div ref={toolsRef} tabIndex={-1} className="modal research-tools-modal" role="dialog" aria-modal="true" aria-label={t('research:main.toolsModalAria')} onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <h3>{t('research:main.toolsTitle')}</h3>
-              <button className="modal-close" aria-label={t('common:toast.close')} onClick={() => setToolsOpen(false)}>✕</button>
+              <button className="modal-close" aria-label={t('common:toast.close')} onClick={() => setToolsOpen(false)}><IconClose /></button>
             </div>
             <div className="modal-body">
               <div className="run-launcher">

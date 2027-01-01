@@ -58,6 +58,18 @@
     "enter": "全屏顯示",
     "exit": "退出全屏（Esc）"
   },
+  "chart": {
+    "expand": "放大 K 線",
+    "exit": "退出放大",
+    "browserFullscreen": "瀏覽器全螢幕（隱藏網址列）",
+    "focusLabel": "K 線放大",
+    "hint": "滾輪縮放 · 拖曳平移 ·",
+    "hintEsc": "退出放大",
+    "alwaysIn": "Always In {{dir}} · 第 {{n}} 根起",
+    "bull": "多頭",
+    "bear": "空頭",
+    "signalBar": "訊號棒"
+  },
   "toast": {
     "close": "關閉"
   },

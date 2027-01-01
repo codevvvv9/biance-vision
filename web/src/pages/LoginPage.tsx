@@ -4,7 +4,7 @@ import '@biance/brand/tokens.css'
 import '../styles/auth-split.css'
 import { useEffect, useMemo, useState, type CSSProperties, type FocusEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons'
+import { IconEye, IconEyeOff } from '../components/Icons'
 import { useTranslation } from 'react-i18next'
 import { apiErrorMessage, websiteLocale as websiteLocaleOf } from '@biance/shared-ui'
 import { useAuth } from '../auth/AuthContext'
@@ -138,7 +138,7 @@ export default function LoginPage(): JSX.Element {
                 aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                 onClick={() => setShowPassword((v) => !v)}
               >
-                {showPassword ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+                {showPassword ? <IconEyeOff /> : <IconEye />}
               </button>
             </span>
             {fieldError.password && <em className="auth-field-error">{fieldError.password}</em>}

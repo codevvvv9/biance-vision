@@ -117,6 +117,8 @@ const rejected = makeOpp({
 })
 const perp = makeOpp({ id: 'opp-perp-1', playbookId: 'perpetual', symbol: 'ETHUSDT', interval: '4h', report: perpReport })
 
+/** 持仓跟踪卡：现价 3500 时 R = (3500 − 3412.6) ÷ 47.4 = +1.8R */
+const managing = makeOpp({ id: 'opp-manage-1', playbookId: 'perpetual', symbol: 'ETHUSDT', interval: '4h', status: 'managing', report: { ...perpReport, plan: { ...perpPlan, entry: 3412.6, stop: 3365.2, oneR: 47.4, qty: 0.09, breakevenPrice: 3460, takeProfits: [{ rMultiple: 1, price: 3460, closePct: 45 }, { rMultiple: 1.5, price: 3483.4, closePct: 30 }, { rMultiple: 2, price: 3507.2, closePct: 25 }] } } })
 const baseDiscipline = () => ({
   'event-contract': { takenToday: 0, maxPerDay: 3, tiers: {} },
   perpetual: { takenToday: 0, maxPerDay: 3, tiers: {} },
@@ -165,7 +167,7 @@ const playbookSettings = () => [
 ]
 
 let liveCurrent = live
-const opportunityList = () => [liveCurrent, expiring, wsEvent, perp, rejected]
+const opportunityList = () => [liveCurrent, expiring, wsEvent, perp, managing, rejected]
 const metaOf = () => ({ discipline, monitor: { checkedAt: now, series: monitorSeries } })
 
 const listResult = () => {
@@ -247,6 +249,15 @@ try {
       assert.equal(body.params.legMaxPct, 150, 'drawer save carries the corrected leg threshold')
       return respond({ settings: { ...body, settingsKey: 'ev-settings', effectiveAt: now, updatedAt: Date.now() } })
     }
+    if (p === '/api/opportunities/ladder' && request.method() === 'GET') {
+      // 事件合约页四档梯子：10 分钟档有候选、30 分钟档观望且带最近排除
+      return respond({ tiers: [
+        { horizon: '10m', status: 'candidate', opportunity: live, takenToday: 0, lastRejected: null },
+        { horizon: '30m', status: 'watch', opportunity: null, takenToday: 0, lastRejected: { id: 'opp-rej-1', kind: 'H2', createdAt: now - 60_000 } },
+        { horizon: '1h', status: 'watch', opportunity: null, takenToday: 0, lastRejected: null },
+        { horizon: '1d', status: 'watch', opportunity: null, takenToday: 0, lastRejected: null },
+      ] })
+    }
     const actionMatch = p.match(/^\/api\/opportunities\/([^/]+)\/actions$/)
     if (actionMatch && request.method() === 'POST') {
       const body = JSON.parse(request.postData() ?? '{}')
@@ -267,7 +278,7 @@ try {
     const detailMatch = p.match(/^\/api\/opportunities\/([^/]+)$/)
     if (detailMatch && request.method() === 'GET') {
       const id = decodeURIComponent(detailMatch[1])
-      const target = [live, expiring, wsEvent, missed, perp, rejected].find((o) => o.id === id)
+      const target = [live, expiring, wsEvent, missed, perp, managing, rejected].find((o) => o.id === id)
       if (!target) return respond({ error: 'not found' }, 404)
       return respond({ opportunity: target })
     }
@@ -305,7 +316,7 @@ try {
   await page.locator('.opp-countdown').filter({ hasText: '剩余 00:' }).first().waitFor()
   await expiringCardEl.waitFor()
   await page.getByText('收盘后 2 分钟内下单，过时放弃').waitFor()
-  assert.ok(await expiringCardEl.evaluate((el) => el.classList.contains('opp-card-expired')), 'expired card carries the expired style')
+  assert.ok(await expiringCardEl.evaluate((el) => el.classList.contains('is-expired')), 'expired card carries the expired style')
   await expiringCardEl.getByRole('button', { name: '查看证据' }).waitFor()
   assert.equal(await expiringCardEl.getByRole('button', { name: '已下单' }).count(), 0, 'expired card has no order action')
   record('倒计时', '归零后进入过期态，动作只剩查看证据')
@@ -334,7 +345,7 @@ try {
   assert.equal(chartQuery.get('symbol'), 'BTCUSDT')
   assert.equal(chartQuery.get('interval'), '5m')
   assert.equal(chartQuery.get('asOf'), String(live.closeTime), 'chart asOf equals the opportunity closeTime')
-  await page.getByRole('button', { name: '返回' }).click()
+  await page.getByRole('button', { name: '关闭' }).click()
   await page.getByTestId('opportunity-detail').waitFor({ state: 'detached' })
   record('详情', '深链详情 K 线 asOf=closeTime')
 
@@ -350,17 +361,30 @@ try {
   assert.match(await page.evaluate(() => window.testNotifications[0].body), /收盘确认/)
   record('推送', 'WS 推送 → toast + 系统通知各一次（同 id 去重）')
 
+  // ---- 5b. 持仓卡：无现价 → 明确空态；收到行情价 → 现价 · 当前 R 胶囊 + 阶梯标记 ----
+  const manageCard = page.locator('[data-testid=opportunity-card][data-status=managing]').first()
+  await manageCard.getByTestId('opp-r-missing').waitFor()
+  assert.equal(await manageCard.getByTestId('opp-r-pill').count(), 0, 'no live price → no R pill, no fake marker')
+  socket.send(JSON.stringify({ type: 'market', tickers: [{ s: 'ETHUSDT', c: '3500', P: '1.2', h: '3600', l: '3300', q: '800000000' }], stats: { up: 1, down: 0, totalQuoteVolume: 800000000 } }))
+  const rPill = manageCard.getByTestId('opp-r-pill')
+  await rPill.waitFor()
+  await rPill.getByText('+1.8R').waitFor()
+  await rPill.getByText('现价 3,500.0').waitFor()
+  assert.equal(await manageCard.getByTestId('opp-r-missing').count(), 0, 'live price → empty-state note disappears')
+  assert.equal(await manageCard.locator('.opp-r-marker').count(), 1, 'live price → one marker on the R scale')
+  record('持仓卡', '当前 R 用行情最新价实时计算（3500 → +1.8R），无价时明确空态')
+
   await toast.getByRole('link', { name: '查看 K 线' }).click()
   assert.match(page.url(), /event=opp-ws-1/, 'toast deep-links to ?event=<id>')
   await page.getByTestId('opportunity-detail').waitFor()
   await page.locator('[data-testid=opportunity-detail] canvas').first().waitFor()
-  await page.getByRole('button', { name: '返回' }).click()
+  await page.getByRole('button', { name: '关闭' }).click()
   await page.getByTestId('opportunity-detail').waitFor({ state: 'detached' })
   record('深链', 'toast 深链打开机会详情弹层')
 
 
   // ---- 7. 保本输入：100/180 通过、100/150 排除文案 ----
-  const liveCard = page.locator('[data-testid=opportunity-card]:not(.opp-card-expired)').filter({ hasText: 'BTCUSDT' }).filter({ hasText: '看 K 线' }).first()
+  const liveCard = page.locator('[data-testid=opportunity-card]:not(.is-expired)').filter({ hasText: 'BTCUSDT' }).filter({ hasText: '看 K 线' }).first()
   const stakeInput = liveCard.locator('input[inputmode=decimal]').first()
   const payoutInput = liveCard.locator('input[inputmode=decimal]').nth(1)
   await stakeInput.fill('100')
@@ -389,11 +413,14 @@ try {
   record('纪律', '满额横幅出现（takenToday ≥ maxPerDay）')
   await page.locator('.opp-banner-stop').waitFor()
   record('纪律', '停手横幅出现（永续亏损停手样例）')
-  await page.getByTestId('event-discipline').getByText('今日 3/3').waitFor()
-  const lockedTier = page.locator('.opp-side-list li.locked').filter({ hasText: '10m 档 1' })
+  await page.getByTestId('event-discipline').getByText('3/3', { exact: true }).first().waitFor()
+  const lockedTier = page.getByTestId('discipline-panel').locator('li.locked').filter({ hasText: '10 分钟档' })
   await lockedTier.waitFor()
   await lockedTier.getByText('已下单 1').waitFor()
-  record('纪律', '事件合约纪律计数 +1，10m 档锁定')
+  const freeTiers = page.getByTestId('event-tiers-free')
+  await freeTiers.getByText('30 分钟 / 1 小时 / 1 天').waitFor()
+  await freeTiers.getByText('0 / 0 / 0').waitFor()
+  record('纪律', '事件合约纪律计数 +1，10m 档锁定；未下单三档合并成一行 0 / 0 / 0')
   await page.waitForFunction(() => {
     const stream = document.querySelector('[data-testid=opp-stream]')
     return stream !== null && !Array.from(stream.querySelectorAll('[data-testid=opportunity-card]'))
@@ -402,32 +429,32 @@ try {
   })
   record('纪律', '已下单后动作消失、卡片移出可操作流')
   await page.getByRole('tab', { name: /历史/ }).click()
-  await page.getByTestId('opp-history-table').getByText('taken', { exact: true }).waitFor()
+  await page.getByTestId('opp-history-table').getByText('已下单', { exact: true }).waitFor()
   await page.getByRole('tab', { name: /可操作/ }).click()
 
   // ---- 9. 筛选三组生效（手册 tab × 状态 tab × 交易对 chips） ----
   await page.getByRole('tab', { name: '事件合约' }).click()
-  await page.waitForFunction(() => document.querySelector('[data-testid=opp-stream]')?.querySelectorAll('.opp-card-perp').length === 0)
+  await page.waitForFunction(() => document.querySelector('[data-testid=opp-stream]')?.querySelectorAll('[data-playbook=perpetual]').length === 0)
   await page.getByRole('tab', { name: '永续合约' }).click()
-  await page.waitForFunction(() => document.querySelector('[data-testid=opp-stream]')?.querySelectorAll('.opp-card-perp').length === 1)
+  await page.waitForFunction(() => document.querySelector('[data-testid=opp-stream]')?.querySelectorAll('[data-playbook=perpetual]').length === 2)
   await page.getByRole('tab', { name: '全部', exact: true }).click()
-  await page.getByRole('button', { name: 'ETHUSDT', exact: true }).click()
+  await page.getByRole('button', { name: 'ETH', exact: true }).click()
   await page.waitForFunction(() => {
     const stream = document.querySelector('[data-testid=opp-stream]')
-    return stream !== null && stream.querySelectorAll('[data-testid=opportunity-card]').length === 1 &&
+    return stream !== null && stream.querySelectorAll('[data-testid=opportunity-card]').length === 2 &&
       stream.textContent.includes('ETHUSDT')
   })
-  await page.getByRole('button', { name: 'BTCUSDT', exact: true }).click()
+  await page.getByRole('button', { name: 'BTC', exact: true }).click()
   await page.waitForFunction(() => {
     const stream = document.querySelector('[data-testid=opp-stream]')
     return stream !== null && stream.textContent.includes('BTCUSDT') && !stream.textContent.includes('ETHUSDT')
   })
-  await page.getByRole('button', { name: 'BTCUSDT', exact: true }).click()
+  await page.getByRole('button', { name: 'BTC', exact: true }).click()
   record('筛选', '手册/交易对筛选生效')
 
   await page.getByRole('tab', { name: /已排除/ }).click()
-  await page.getByTestId('opp-rejected-list').getByText('方向一致').waitFor()
-  record('筛选', '已排除 tab 展示排除原因（闸门②）')
+  await page.getByTestId('opp-rejected-list').getByText('方向不一致').waitFor()
+  record('筛选', '已排除 tab 展示排除原因（人话，闸门②方向不一致）')
   await page.getByRole('tab', { name: /可操作/ }).click()
 
   // ---- 10. 空 / 错误态可达 ----
@@ -495,6 +522,159 @@ try {
   await page.keyboard.press('Escape')
   await drawer.waitFor({ state: 'detached' })
   record('手册', 'Escape 关闭抽屉')
+
+
+  await page.setViewportSize({ width: 1440, height: 950 })
+
+  // ---- 14. UI 规范断言（docs/ui-style-guide.md §10/§11）：无原始枚举 / 无泄漏词条键 / 全暗色面 / 字号 ≥ 12px ----
+  const RAW_LEAKS = [
+    /\b(bull|bear|monitoring|waiting_gap|waiting_close|insufficient_data|pending_input|invalidated)\b/,
+    /\b(MTR_BULL|MTR_BEAR|II_BREAKOUT(_UP|_DOWN)?|OB_REVERSAL(_UP|_DOWN)?|always_in_hold|DOUBLE_(TOP|BOTTOM)|WEDGE_(TOP|BOTTOM))\b/,
+    /\b(main|secondary)\b/,
+    /\b(opportunities|alerts):[A-Za-z0-9_.]+/, /\bdrawer\.(horizon|signal)\b/,
+    /\[object Object\]|\bundefined\b|\bNaN\b|\{\{|\}\}/,
+  ]
+  const auditText = async (label) => {
+    const text = (await page.locator('body').innerText()).replace(/\s+/g, ' ')
+    const hit = RAW_LEAKS.find((re) => re.test(text))
+    if (hit) {
+      const at = text.search(hit)
+      throw new Error(`${label}: raw enum / leaked i18n key on screen → ${hit} matched "${text.slice(at, at + 40)}" …context: "${text.slice(Math.max(0, at - 120), at + 120)}"`)
+    }
+  }
+  const auditSurfaces = async (label) => {
+    const bad = await page.evaluate(() => {
+      const lum = (c) => {
+        const m = /rgba?\(([^)]+)\)/.exec(c)
+        if (!m) return null
+        const [r, g, b, a] = m[1].split(/[ ,/]+/).map(Number)
+        if (a === 0) return null
+        const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+      }
+      const visible = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' }
+      const out = []
+      // 结构面一律暗色（背景亮度 ≤ 0.25）：不允许白色/浅色面板
+      for (const s of ['body', '.opp-card', '.opp-panel', '.opp-tier', '.opp-modal-card', '.pbd', '.opp-seg', '.opp-table', '.opp-gate', '.opp-mobile-bar', '.opp-summary', '.opp-detail-list', '.opp-facts']) {
+        for (const el of document.querySelectorAll(s)) {
+          if (!visible(el)) continue
+          const l = lum(getComputedStyle(el).backgroundColor)
+          if (l !== null && l > 0.25) out.push(`${s} 浅色背景 ${getComputedStyle(el).backgroundColor}`)
+        }
+      }
+      // 实底强调面上的文字必须是深色（--on-accent）
+      for (const s of ['.opp-seg.is-accent button[aria-selected="true"]', '.btn-primary', '.pbd-tab[aria-selected="true"]', '.btn-long', '.btn-short']) {
+        for (const el of document.querySelectorAll(s)) {
+          if (!visible(el)) continue
+          const l = lum(getComputedStyle(el).color)
+          if (l !== null && l > 0.2) out.push(`${s} 强调面文字过亮 ${getComputedStyle(el).color}`)
+        }
+      }
+      // 任何有文字的可见元素字号 ≥ 12px
+      for (const el of document.querySelectorAll('body *')) {
+        if (!visible(el)) continue
+        if (!Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim())) continue
+        const size = parseFloat(getComputedStyle(el).fontSize)
+        // font-size:0 是「只留圆点」的视觉隐藏写法，不算小字
+        if (size > 0 && size < 12) out.push(`${el.tagName.toLowerCase()}.${String(el.className)} 字号 ${getComputedStyle(el).fontSize}`)
+      }
+      return [...new Set(out)]
+    })
+    assert.deepEqual(bad, [], `${label}: dark surfaces / on-accent text / font ≥ 12px`)
+  }
+  await auditText('可操作流')
+  await auditSurfaces('可操作流')
+  record('UI 规范', '可操作流：无原始枚举、无泄漏词条键、结构面全暗色、字号 ≥ 12px')
+  await page.getByRole('tab', { name: /已排除/ }).click()
+  await page.getByTestId('opp-rejected-list').waitFor()
+  await auditText('已排除')
+  await auditSurfaces('已排除')
+  await page.getByRole('tab', { name: /历史/ }).click()
+  await page.getByTestId('opp-history-table').waitFor()
+  await auditText('历史')
+  await page.getByRole('tab', { name: /可操作/ }).click()
+  record('UI 规范', '已排除 / 历史：文案与暗色面通过')
+
+  // 永续详情 + 事件详情弹层
+  await page.goto(baseUrl + '/opportunities?event=opp-perp-1&lang=zh-CN')
+  await page.getByTestId('opportunity-detail').waitFor()
+  await page.getByTestId('opportunity-detail').getByText('六项检查').waitFor()
+  const perpLegend = page.getByTestId('opportunity-detail').locator('.opp-chart .chart-frame-foot')
+  await perpLegend.locator('[data-tone=amber]').getByText('97,850.0').waitFor()
+  await perpLegend.locator('[data-tone=down]').getByText('97,210.0').waitFor()
+  record('详情图例', '永续详情图例列出真实画出的入场参考 / 初始止损价')
+  await auditSurfaces('永续详情')
+  await page.goto(baseUrl + '/opportunities?event=opp-live-1&lang=zh-CN')
+  await page.getByTestId('opportunity-detail').waitFor()
+  await page.getByTestId('opportunity-detail').getByText('下单前十项检查').waitFor()
+  assert.equal(await page.getByTestId('opportunity-detail').locator('.opp-chart .chart-frame-foot [data-tone=amber], .opp-chart .chart-frame-foot [data-tone=down]').count(), 0, 'no reference prices → legend lists no entry/stop lines')
+  record('详情图例', '事件详情无参考价 → 图例不列入场参考/初始止损')
+  await auditSurfaces('事件详情')
+  record('UI 规范', '永续 / 事件详情弹层通过')
+
+  // 手册抽屉三步
+  await page.getByRole('button', { name: '关闭' }).click()
+  await page.getByTestId('opportunity-detail').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: '手册设置' }).click()
+  const auditDrawer = page.locator('aside[aria-modal=true][aria-labelledby=pbd-title]')
+  await auditDrawer.getByText('第 1 步：确认手册已启用').waitFor()
+  await auditText('手册抽屉 Step1')
+  await auditSurfaces('手册抽屉 Step1')
+  await auditDrawer.getByRole('button', { name: '下一步' }).click()
+  await auditDrawer.getByText('第 2 步：保持默认值即可直接开始').waitFor()
+  await auditText('手册抽屉 Step2')
+  await auditSurfaces('手册抽屉 Step2')
+  await auditDrawer.getByRole('button', { name: '下一步' }).click()
+  await auditDrawer.getByText('第 3 步：核对参数摘要').waitFor()
+  await auditText('手册抽屉 Step3')
+  await auditSurfaces('手册抽屉 Step3')
+  await page.keyboard.press('Escape')
+  await auditDrawer.waitFor({ state: 'detached' })
+  record('UI 规范', '手册抽屉三步：SVG 图标、无 ✕/✓ 字符、暗色面、字号通过')
+
+  // ---- 15. 事件合约页：四档梯子（候选档就地抄录 → 下单可用）+ 对照表 + 今日下单 ----
+  await page.goto(baseUrl + '/event-contracts?lang=zh-CN')
+  await page.getByTestId('opp-ladder').waitFor()
+  const candTier = page.getByTestId('opp-tier-10m')
+  await candTier.getByTestId('tier-gatebox-10m').waitFor()
+  await candTier.locator('p.ev').getByText(/5m H2 多头二次进场/).waitFor()
+  assert.equal(await candTier.getByTestId('tier-order-10m').isDisabled(), true, 'order button waits for stake/payout')
+  await candTier.locator('input').nth(0).fill('100')
+  await candTier.locator('input').nth(1).fill('180')
+  await candTier.locator('[data-testid=tier-gatebox-10m][data-status=pass]').waitFor()
+  assert.equal(await candTier.getByTestId('tier-order-10m').isEnabled(), true, 'order button enabled once breakeven ≤ 58%')
+  const watchTier = page.getByTestId('opp-tier-30m')
+  await watchTier.getByText(/最近排除：.*5m H2 多头二次进场 · 方向不一致|最近排除：.*5m H2 多头二次进场/).waitFor()
+  await page.getByTestId('opp-mapping-table').locator('tbody tr').first().waitFor()
+  await page.getByTestId('opp-today-table').waitFor()
+  for (const h of ['10m', '30m', '1h', '1d']) await page.getByTestId(`tier-today-${h}`).waitFor()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'event-contracts desktop has no horizontal overflow')
+  await auditText('事件合约页')
+  await auditSurfaces('事件合约页')
+  record('事件合约页', '四档梯子 + 候选档抄录保本后可下单 + 对照表 + 今日下单')
+
+  // ---- 16. 390 手机端：事件合约页无溢出；机会页底部大按钮 + 闸门折叠 ----
+  await page.setViewportSize({ width: 390, height: 820 })
+  await page.getByTestId('opp-tier-10m').waitFor()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'event-contracts mobile has no horizontal overflow')
+  await auditText('事件合约页 390')
+  await auditSurfaces('事件合约页 390')
+  await page.goto(baseUrl + '/opportunities?lang=zh-CN')
+  await page.getByTestId('opp-stream').locator('[data-testid=opportunity-card]').first().waitFor()
+  await page.locator('.opp-mobile-btn').first().waitFor()
+  const gatesHidden = await page.locator('[data-testid=opportunity-card] [data-testid=gate-strip]').first().evaluate((el) => el.dataset.mobileHidden === 'true' && getComputedStyle(el).display === 'none')
+  assert.ok(gatesHidden, 'mobile: gate strip collapses behind the summary row')
+  const metaMoved = await page.locator('[data-testid=opportunity-card]').first().evaluate((el) => {
+    const meta = el.querySelector('.opp-meta'); const inline = el.querySelector('.opp-when-meta')
+    return meta !== null && inline !== null && getComputedStyle(meta).display === 'none' && getComputedStyle(inline).display !== 'none'
+  })
+  assert.ok(metaMoved, 'mobile: symbol/interval moves into the title line so tag + direction + countdown fit one row')
+  await page.locator('.opp-summary').first().click()
+  await page.locator('[data-testid=opportunity-card] [data-testid=gate-strip]').first().waitFor({ state: 'visible' })
+  await auditText('机会页 390')
+  await auditSurfaces('机会页 390')
+  record('视口', '390：事件合约页无溢出；机会页闸门折叠可展开；规范断言通过')
+  await page.setViewportSize({ width: 1440, height: 950 })
 
   assert.deepEqual(errors, [], `no page errors: ${errors.join(' | ')}`)
   const groups = [...new Set(checks.map((c) => c.group))]

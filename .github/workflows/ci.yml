@@ -26,6 +26,9 @@ jobs:
       # release:gate 本地门槛，依赖库内行情数据，不在无状态 CI 里伪造环境）
       - run: pnpm website:check
       - run: pnpm check:i18n
+      - run: pnpm ui:tokens-check
+        # UI 基础变量守卫：受检范围内的样式只能用 tokens.css 变量（写死色值 / 未定义变量 /
+        # 字号 <12px / 间距不在 --sp-* 刻度 / emoji 图标 / 静态词条缺失 直接红），见 docs/ui-style-guide.md
         # 改名级联清单门禁：新表带用户列未登记 RENAME_COLUMN_MAP 直接红（防静默丢关联）
       - run: pnpm user:rename-map-check
       - run: pnpm errors:selftest
@@ -47,7 +50,9 @@ jobs:
         # Both Vite builds enforce module-graph isolation (Ant Design stays admin-only).
       - run: pnpm --dir web exec playwright install --with-deps chromium
       - run: pnpm structure:ui-check
+      - run: pnpm chart:ui-check
       - run: pnpm opportunities:ui-check
+      - run: pnpm ui:standards-check
       - run: pnpm --dir web test:admin
       # 官网浏览器测试入 CI（2026-10-28 起补网：此前 browser-check 不在 CI 里跑，
       # 两条过时断言在 main 上无声挂了数天——网站改版必须带着测试走）

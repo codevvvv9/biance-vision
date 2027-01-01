@@ -58,6 +58,18 @@
     "enter": "Full screen",
     "exit": "Exit full screen (Esc)"
   },
+  "chart": {
+    "expand": "Enlarge chart",
+    "exit": "Exit enlarged view",
+    "browserFullscreen": "Browser full screen (hide address bar)",
+    "focusLabel": "Enlarged chart",
+    "hint": "Scroll to zoom · Drag to pan ·",
+    "hintEsc": "exit",
+    "alwaysIn": "Always In {{dir}} · since bar {{n}}",
+    "bull": "Bull",
+    "bear": "Bear",
+    "signalBar": "Signal bar"
+  },
   "toast": {
     "close": "Close"
   },
