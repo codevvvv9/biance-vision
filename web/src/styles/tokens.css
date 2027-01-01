@@ -26,6 +26,18 @@
   /* 置于 cyan/amber 渐变高亮上的深色文字 */
   --on-accent: #06121f;
 
+  /* 语义软底（胶囊/标签底色）：由对应语义色派生，html[data-up-color=red] 翻转涨跌色时自动跟随。
+     组件里一律引用这些变量，禁止手写 rgba(...)（pnpm ui:tokens-check 会拦）。 */
+  --up-soft: color-mix(in srgb, var(--up) 14%, transparent);
+  --down-soft: color-mix(in srgb, var(--down) 14%, transparent);
+  --amber-soft: color-mix(in srgb, var(--amber) 12%, transparent);
+  --purple-soft: color-mix(in srgb, var(--purple) 12%, transparent);
+  --blue-soft: color-mix(in srgb, var(--blue) 12%, transparent);
+  /* 遮罩：弹层 / 抽屉背后的页面压暗层 */
+  --scrim: color-mix(in srgb, var(--bg-0) 62%, transparent);
+  /* 浮层投影（比 --shadow 更重，用于弹层与抽屉） */
+  --shadow-float: 0 18px 44px color-mix(in srgb, var(--bg-0) 55%, transparent);
+
   --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
   --sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', Roboto, sans-serif;
 

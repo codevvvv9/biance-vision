@@ -198,7 +198,7 @@
 }
 .auth-pane-brand-name small {
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.08em;
   color: var(--bv-muted);
@@ -275,7 +275,7 @@
   color: var(--down);
 }
 .auth-field-hint {
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--bv-muted);
 }

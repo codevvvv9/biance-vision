@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { notificationState, openNotificationSettings, requestNotifications } from '../notify'
 import type { NotificationPermissionState } from '../notify'
+import { IconClose } from './Icons'
 
 function BellIcon({ off }: { off: boolean }): JSX.Element {
   return (
@@ -64,7 +65,7 @@ export default function NotificationButton(): JSX.Element {
       {guideOpen && (
         <div className="notification-guide" role="status">
           <span>{t('header.notifyBrowserGuide')}</span>
-          <button type="button" className="notification-guide-close" aria-label={t('common:toast.close')} onClick={() => setGuideOpen(false)}>×</button>
+          <button type="button" className="notification-guide-close" aria-label={t('common:toast.close')} onClick={() => setGuideOpen(false)}><IconClose /></button>
         </div>
       )}
     </div>

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useAi } from './AiContext'
 import AiChat from './AiChat'
+import { IconClose } from '../components/Icons'
 
 /** AI 助手组合壳：右下角悬浮图标按钮 + 聊天窗（仅在超管完成 AI 配置后出现） */
 export default function AiAssistant(): JSX.Element | null {
@@ -21,7 +22,7 @@ export default function AiAssistant(): JSX.Element | null {
           aria-label={t('ai:fab.hide')}
           title={t('ai:fab.hideTitle')}
         >
-          ✕
+          <IconClose />
         </button>
       </div>
       {chatOpen && <AiChat onClose={() => setChatOpen(false)} />}

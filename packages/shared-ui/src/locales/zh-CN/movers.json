@@ -5,8 +5,8 @@
     "body": "24h {{pct}}，现价 {{price}}，进入 ±{{threshold}}% 异动榜"
   },
   "thresholdLabel": "涨跌幅阈值",
-  "pushOn": "🔔 新上榜推送：开",
-  "pushOff": "🔕 新上榜推送：关",
+  "pushOn": "新上榜推送：开",
+  "pushOff": "新上榜推送：关",
   "tabs": {
     "up": "涨幅榜",
     "down": "跌幅榜"

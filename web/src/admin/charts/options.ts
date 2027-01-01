@@ -324,7 +324,7 @@ export function heartbeatGaugeOption(ageMs: number | null, stale: boolean): Char
         pointer: { itemStyle: { color: "auto" }, width: 3 },
         axisTick: { distance: -14, length: 4, lineStyle: { color: COLORS.text2 } },
         splitLine: { distance: -16, length: 8, lineStyle: { color: COLORS.text2 } },
-        axisLabel: { distance: -34, color: COLORS.text2, fontSize: 10, formatter: "{value}s" },
+        axisLabel: { distance: -34, color: COLORS.text2, fontSize: 12, formatter: "{value}s" },
         detail: {
           valueAnimation: false,
           offsetCenter: [0, "62%"],

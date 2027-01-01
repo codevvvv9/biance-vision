@@ -6,6 +6,7 @@ import { useScrollableRegion } from '../hooks/useScrollableRegion'
 import { useMarket } from '../market/MarketContext'
 import { fmtPct, fmtPrice, fmtVol } from '../utils'
 import type { Ticker } from '../types'
+import { IconCaretDown, IconCaretUp } from './Icons'
 
 type SortKey = 'symbol' | 'last' | 'changePct' | 'high' | 'low' | 'quoteVolume'
 
@@ -103,7 +104,7 @@ export default function MarketTable({ selected, onSelect }: Props): JSX.Element 
                   onClick={() => toggleSort(c.key)}
                 >
                   {t(c.labelKey)}
-                  {sort.key === c.key && <i className="sort-arrow">{sort.dir === 1 ? '▲' : '▼'}</i>}
+                  {sort.key === c.key && <i className="sort-arrow">{sort.dir === 1 ? <IconCaretUp /> : <IconCaretDown />}</i>}
                 </th>
               ))}
             </tr>

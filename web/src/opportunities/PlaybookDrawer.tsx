@@ -5,6 +5,7 @@ import {
   type PlaybookDefinition, type PlaybookId, type PlaybookSettings,
 } from 'biance-vision-brooks'
 import { useLayerFocus } from '../hooks/useLayerFocus'
+import { IconBook, IconCheck, IconClose, IconRefresh } from '../components/Icons'
 import { usePlaybookSettings, type StoredSettings } from './usePlaybookSettings'
 import './playbook-drawer.css'
 
@@ -408,10 +409,13 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
       >
         <header className="pbd-head">
           <div>
-            <h2 id="pbd-title">{t('opportunities:drawer.title')}</h2>
+            <div className="pbd-titlebar">
+              <IconBook className="pbd-ico" />
+              <h2 id="pbd-title">{t('opportunities:drawer.title')}</h2>
+            </div>
             <p className="pbd-sub">{t('opportunities:drawer.subtitle')}</p>
           </div>
-          <button type="button" className="pbd-close" aria-label={t('opportunities:drawer.close')} onClick={onClose}>✕</button>
+          <button type="button" className="pbd-close" aria-label={t('opportunities:drawer.close')} onClick={onClose}><IconClose /></button>
         </header>
 
         <nav className="pbd-steps" aria-label={t('opportunities:drawer.stepsLabel')}>
@@ -424,7 +428,7 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
               onClick={() => { if (step > n) goBack() }}
               disabled={step < n}
             >
-              <span className="pbd-stepnum" aria-hidden="true">{step > n ? '✓' : n}</span>
+              <span className="pbd-stepnum" aria-hidden="true">{step > n ? <IconCheck /> : n}</span>
               <span className="pbd-steplabel">{t(`opportunities:drawer.step${n}Title`)}</span>
             </button>
           ))}
@@ -436,6 +440,7 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
               key={id}
               type="button"
               role="tab"
+              className="pbd-tab"
               id={`pbd-tab-${id}`}
               aria-selected={active === id}
               aria-controls={`pbd-panel-${id}`}
@@ -510,7 +515,7 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
                   {signalRows.map((bucket) => (
                     <li key={bucket.interval} className="pbd-row">
                       <span className="pbd-mono">{bucket.interval}</span>
-                      <span>
+                      <span className="pbd-rule">
                         {t('opportunities:drawer.ruleLine', {
                           signals: bucket.state
                             ? t('opportunities:drawer.signalAlwaysIn')
@@ -660,7 +665,7 @@ export default function PlaybookDrawer({ open, playbookId, onClose }: PlaybookDr
             {step === 3 && (
               <>
                 <button type="button" className="btn btn-ghost" disabled={!row || busy} onClick={() => void onReset()}>
-                  {t('opportunities:drawer.reset')}
+                  <IconRefresh />{t('opportunities:drawer.reset')}
                 </button>
                 <button type="button" className="btn btn-primary" disabled={!row || busy} onClick={() => void onSave()}>
                   {saving ? t('opportunities:drawer.saving') : t('opportunities:drawer.save')}

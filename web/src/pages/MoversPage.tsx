@@ -5,6 +5,7 @@ import { useMarket } from '../market/MarketContext'
 import { fmtPct, fmtPrice, fmtVol, lsGet, lsSet } from '../utils'
 import { useScrollableRegion } from '../hooks/useScrollableRegion'
 import type { Ticker } from '../types'
+import { IconBell } from '../components/Icons'
 
 export default function MoversPage(): JSX.Element {
   const { t } = useTranslation()
@@ -100,7 +101,7 @@ export default function MoversPage(): JSX.Element {
               <span className="muted">%</span>
             </label>
             <button className={`btn btn-sm ${pushOn ? 'btn-primary' : 'btn-ghost'}`} onClick={togglePush}>
-              {pushOn ? t('movers:pushOn') : t('movers:pushOff')}
+              <IconBell />{pushOn ? t('movers:pushOn') : t('movers:pushOff')}
             </button>
           </div>
         </div>

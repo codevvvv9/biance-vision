@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AppLocale } from '../i18n'
+import { IconCheck } from './Icons'
 
 const LANGS: { code: AppLocale; labelKey: string }[] = [
   { code: 'zh-CN', labelKey: 'lang.zh' },
@@ -65,7 +66,7 @@ export default function LanguageSwitcher(): JSX.Element {
               }}
             >
               <span>{t(l.labelKey)}</span>
-              {i18n.language === l.code && <em className="menu-hint">✓</em>}
+              {i18n.language === l.code && <em className="menu-hint"><IconCheck /></em>}
             </button>
           ))}
         </div>

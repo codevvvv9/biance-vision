@@ -10,6 +10,7 @@ import type { FollowUpAction, ResearchResult, ResearchRun, RunStepInfo } from 'b
 import { sseConnLabel, stepLabel } from './useResearchRun'
 import type { SseConnState, SecurityInterruptInfo, StepDetailRow } from './useResearchRun'
 import { ResultCard } from './ResearchResult'
+import { IconCheck, IconPen, IconPulse, IconRefresh, IconSearch, IconSliders, IconSnow } from '../components/Icons'
 
 interface Props {
   run: ResearchRun
@@ -51,13 +52,14 @@ const SCENE_KEYS: Record<string, string> = {
   'news-attribution': 'research:taskKind.news-attribution',
 }
 
-const DETAIL_KIND_ICON: Record<string, string> = {
-  llm_call: '⚙',
-  retrieval_variant: '⌕',
-  repair_loop: '↻',
-  evidence_frozen: '❄',
-  structure_claim: '⌁',
-  synthesis: '✎',
+/** 过程明细种类的线性 SVG 图标（规范 §3.1） */
+const DETAIL_KIND_ICON: Record<string, JSX.Element> = {
+  llm_call: <IconSliders />,
+  retrieval_variant: <IconSearch />,
+  repair_loop: <IconRefresh />,
+  evidence_frozen: <IconSnow />,
+  structure_claim: <IconPulse />,
+  synthesis: <IconPen />,
 }
 
 export function RunBubble({ run, steps, result, sseError, sseConn, degraded, details, securityInterrupt, onCancel, onRetry, footer, onCitation, onFollowUp }: Props): JSX.Element {
@@ -89,7 +91,7 @@ export function RunBubble({ run, steps, result, sseError, sseConn, degraded, det
           {steps.map((s) => (
             <li key={s.step} className={s.status}>
               {stepLabel(s.step)}
-              {s.status === 'completed' && ' ✓'}
+              {s.status === 'completed' && <IconCheck className="done" />}
             </li>
           ))}
         </ol>
@@ -98,9 +100,9 @@ export function RunBubble({ run, steps, result, sseError, sseConn, degraded, det
         <ul className="step-detail-list" aria-label={t('research:run.processState')}>
           {details.map((d) => (
             <li key={d.key} className={`sd-${d.status}`}>
-              <span aria-hidden>{DETAIL_KIND_ICON[d.kind] ?? '·'}</span> {d.label}
+              <span aria-hidden>{DETAIL_KIND_ICON[d.kind] ?? null}</span> {d.label}
               {d.count !== undefined ? `（${d.count}）` : ''}
-              {d.status === 'finished' ? ' ✓' : '…'}
+              {d.status === 'finished' ? <IconCheck className="done" /> : '…'}
             </li>
           ))}
         </ul>
