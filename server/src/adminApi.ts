@@ -34,6 +34,7 @@ import { initAudit, recordAudit } from './audit.js'
 import { kv, log, fmtMs, briefUa } from './logger.js'
 import { startQueue } from './queue.js'
 import { registerKnowledgeRoutes } from './knowledge/routes.js'
+import { registerOpportunityPlaybookAdminRoutes } from './admin/opportunityPlaybooks.js'
 import { registerAdminRoutes } from './admin/routes.js'
 import { registerInsightsAdminRoutes } from './admin/insightsRoutes.js'
 import { registerWebsiteSettingsRoutes } from './admin/websiteSettings.js'
@@ -154,6 +155,8 @@ registerMembershipAdminRoutes(app, { requireSuperadmin })
 // 知识库（multipart 上传；解析入队由共享 pg-boss 交给 worker 消费）
 await app.register(multipart, { limits: { fileSize: 50 * 1024 * 1024, files: 1, fields: 20 } })
 registerKnowledgeRoutes(app, { requireSuperadmin })
+// 机会手册管理（文档+配置双层版本化；import-parse 复用 multipart 与解析链路）
+registerOpportunityPlaybookAdminRoutes(app, { requireSuperadmin })
 await refreshCapabilities()
 void probeVectorSupport().catch(() => {})
 
