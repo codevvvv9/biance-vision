@@ -34,6 +34,10 @@ RUN pnpm --filter biance-vision-server --filter biance-vision-brooks install --f
 COPY --from=build /app/shared/dist ./shared/dist
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/server/drizzle ./server/drizzle
+# server 运行时资源：手册播种文档（playbookStore 按 dist 相对路径读 assets/playbooks/<id>.md）
+COPY --from=build /app/server/assets ./server/assets
+# 服务端通知文案单点（notify.ts 运行时 import 源码 JSON，缺 = 启动崩溃；image:ship-check 守卫）
+COPY --from=build /app/packages/shared-ui/src/locales ./packages/shared-ui/src/locales
 COPY --from=build /app/packages/brand ./packages/brand
 COPY --from=build /app/web/dist ./web/dist
 COPY --from=build /app/web/dist-admin ./web/dist-admin

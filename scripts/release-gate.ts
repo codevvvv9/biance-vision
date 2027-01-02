@@ -25,6 +25,8 @@ const steps: Step[] = [
   { name: 'UI 基础变量守卫（ui:tokens-check）', cmd: 'pnpm ui:tokens-check' },
   // P0-4：安全专项（Q 快赢+P0 来源/CSRF/requestId/错误契约；无 DB 依赖不随 GATE_SKIP_DB 跳过）
   { name: '安全专项门禁（security:gate-check）', cmd: 'pnpm security:gate-check' },
+  // v0.30.0 发版事故守卫：server 运行时 import 必须落在镜像 shipped 集合内（否则生产启动崩溃）
+  { name: '镜像内容静态防呆（image:ship-check）', cmd: 'pnpm image:ship-check' },
   { name: '结构引擎因果性（456 项）', cmd: 'pnpm brooks:causality' },
   { name: '结构引擎自测（36 项）', cmd: 'pnpm brooks:selftest' },
   { name: '结构预警纯回放', cmd: 'pnpm structure:check' },
