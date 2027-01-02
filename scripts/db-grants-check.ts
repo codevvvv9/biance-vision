@@ -145,11 +145,27 @@ async function main(): Promise<void> {
       check(`机会表 ${table} 可读写且不可 DELETE`, rights.rw === true && rights.del === false, JSON.stringify(rights))
     }
 
-    // 纯管理表：全被拒
-    for (const t of ['eval_datasets', 'eval_runs', 'agent_versions', 'knowledge_manifest_entries']) {
+    // 漏归类普查（v0.30.x 事故教训）：0041 手册两表漏归类 → user-api 查手册 500；
+    // 上面的矩阵断言只覆盖已归类表，漏归类的表根本不在清单里就不会被断言。
+    // 故钉住机制本身：public 全部业务表必须出现在任一白名单，新增表不归类直接红。
+    {
+      const { RW_TABLES, RO_TABLES, INSERT_ONLY_TABLES, DENIED_TABLES } = await import('../server/src/dbGrants.js')
+      const classified = new Set<string>([
+        ...RW_NO_DELETE_TABLES, ...RW_TABLES, ...RO_TABLES, ...INSERT_ONLY_TABLES, ...DENIED_TABLES,
+      ])
+      const allTables = (await u.unsafe(
+        `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE '\\_\\_drizzle%' ORDER BY tablename`,
+      )).map((r) => r.tablename as string)
+      const unclassified = allTables.filter((t) => !classified.has(t))
+      check(`漏归类普查：public 全部 ${allTables.length} 张业务表均已归类白名单`, unclassified.length === 0, unclassified.join(','))
+    }
+
+    // 纯管理表：全被拒（遍历白名单常量，新归类表自动纳入断言）
+    const { DENIED_TABLES } = await import('../server/src/dbGrants.js')
+    for (const t of DENIED_TABLES) {
       const r = await u.unsafe(`insert into ${t} default values`)
         .then(() => 'allowed', (e: { code?: string }) => e.code)
-      check(`G9 ${t} INSERT 被拒（42501，管理域）`, r === '42501' || r === '42501', String(r))
+      check(`G9 ${t} INSERT 被拒（42501，管理域）`, r === '42501', String(r))
     }
 
     // G11 pgboss 队列 schema 授权（v0.17.1 修复：app 以 biance_user 入队；
@@ -182,6 +198,13 @@ async function main(): Promise<void> {
         has_table_privilege(current_user,'observability_inbox','DELETE') AS delete`)
       check('G12 observability_inbox 仅可 INSERT（诊断收件箱；不可读、不可改、不可删）',
         inbox.insert === true && inbox.select === false && inbox.update === false && inbox.delete === false, JSON.stringify(inbox))
+      // metric_batches（0032 授 SELECT+INSERT）：批次上报允许，UPDATE/DELETE 拒（聚合在 worker）
+      const [batches] = await u.unsafe(`SELECT has_table_privilege(current_user,'observability_metric_batches','INSERT') AS insert,
+        has_table_privilege(current_user,'observability_metric_batches','SELECT') AS select,
+        has_table_privilege(current_user,'observability_metric_batches','UPDATE') AS update,
+        has_table_privilege(current_user,'observability_metric_batches','DELETE') AS delete`)
+      check('G12b observability_metric_batches 仅可读写入（指标批次上报；不可改、不可删）',
+        batches.insert === true && batches.select === true && batches.update === false && batches.delete === false, JSON.stringify(batches))
       // 真实写入路径：以 biance_user 起独立进程跑 diagnosticSink（服务端事件 + 浏览器事件 + 错误指纹聚合）
       const probeUrl = new URL(testUrl.toString())
       probeUrl.username = 'biance_user'
