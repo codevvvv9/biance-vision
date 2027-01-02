@@ -908,7 +908,10 @@
     "publish": "Publish",
     "rollback": "Roll back",
     "current": "Current",
-    "horizon": "Horizon"
+    "horizon": "Horizon",
+    "archived": "Archived",
+    "published": "Published",
+    "versions": "Versions"
   },
   "observability": {
     "title": "Monitoring",

@@ -908,7 +908,10 @@
     "publish": "发布",
     "rollback": "回滚",
     "current": "当前",
-    "horizon": "档位"
+    "horizon": "档位",
+    "archived": "已归档",
+    "published": "已发布",
+    "versions": "版本管理"
   },
   "observability": {
     "title": "监控",
