@@ -9,8 +9,10 @@
  */
 
 /**
- * user-api 可读、可追加、可更新（不可 DELETE）：交易机会五张表。
+ * user-api 可读、可追加、可更新（不可 DELETE）：交易机会七张表。
  * 机会与排除记录是证据链，user-api 只做状态机转移（UPDATE），删除只属于 owner 角色。
+ * 手册两表（0041）：user-api 读发布配置 + 表空播种（INSERT），发布/归档/回滚只在 admin-api。
+ * （v0.30.x 事故：0041 漏归类 → user-api 查手册 500；db-grants-check 已补「漏归类普查」断言。）
  */
 export const RW_NO_DELETE_TABLES = [
   'opportunity_settings',
@@ -18,6 +20,8 @@ export const RW_NO_DELETE_TABLES = [
   'opportunities',
   'opportunity_actions',
   'opportunity_deliveries',
+  'opportunity_playbooks',
+  'opportunity_playbook_versions',
 ] as const
 
 /** user-api 可读写（用户域：预警/AI 聊天/研究/产品/认证审计） */
@@ -80,19 +84,37 @@ export const RO_TABLES = [
 ] as const
 
 /**
- * user-api 只追加（可 INSERT，不可读/改/删）：诊断收件箱由各进程的 diagnosticSink 直接 INSERT，
+ * user-api 只追加（可 INSERT，不可改/删）：诊断收件箱由各进程的 diagnosticSink 直接 INSERT，
  * 读取与 14 天清理只在 worker / admin-api（owner）。
  * 2026-12-19 修复：此前既不在白名单、迁移 0031 也只授了聚合函数 → user-api 的 4xx/5xx 诊断写入
  * 一直 42501，重试后被丢弃（「诊断写入失败」告警）。
+ * observability_metric_batches：分钟指标批次上报（metrics.ts 经 fastifyApp 共享工厂各进程上报，
+ * 0032 迁移授 SELECT+INSERT；聚合由 worker 经 DEFINER 函数，user-api 无 UPDATE/DELETE）。
  */
-export const INSERT_ONLY_TABLES = ['observability_inbox'] as const
+export const INSERT_ONLY_TABLES = ['observability_inbox', 'observability_metric_batches'] as const
 
 /**
  * user-api 无任何权限（纯管理域；S4 验收断言 INSERT 被拒）：
  * eval_datasets / eval_runs / agent_versions / knowledge_manifest_entries；
  * 安全状态表（P1-2）同样无 DML——限流计数只经受控函数 EXECUTE（迁移内授权）。
+ * 2027-01-02 漏归类普查补齐（db-grants-check 新增普查断言抓出）：幂等 outbox/幂等键/租约
+ * 与可观测五表均经 SECURITY DEFINER 函数或 worker/admin-api（owner）访问，
+ * user-api 无直接 DML，归此清单。
  */
-export const DENIED_TABLES = ['eval_datasets', 'eval_runs', 'agent_versions', 'knowledge_manifest_entries', 'security_rate_buckets'] as const
+export const DENIED_TABLES = [
+  'eval_datasets',
+  'eval_runs',
+  'agent_versions',
+  'knowledge_manifest_entries',
+  'security_rate_buckets',
+  'operation_outbox',
+  'request_idempotency',
+  'security_leases',
+  'observability_alerts',
+  'observability_diagnostic_grants',
+  'observability_error_groups',
+  'observability_metrics_minute',
+] as const
 
 export const DB_USER_ROLE = 'biance_user'
 
