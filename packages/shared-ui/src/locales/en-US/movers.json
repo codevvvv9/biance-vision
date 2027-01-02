@@ -5,8 +5,8 @@
     "body": "24h {{pct}}, last {{price}} — entered the ±{{threshold}}% movers list"
   },
   "thresholdLabel": "Change threshold",
-  "pushOn": "🔔 New-mover alerts: on",
-  "pushOff": "🔕 New-mover alerts: off",
+  "pushOn": "New-mover alerts: on",
+  "pushOff": "New-mover alerts: off",
   "tabs": {
     "up": "Top gainers",
     "down": "Top losers"

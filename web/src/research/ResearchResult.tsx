@@ -8,8 +8,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import type { FollowUpAction, ResearchResult } from 'biance-vision-brooks'
+import { useTicker } from '../hooks/useTicker'
 import MiniMarkdown from '../components/MiniMarkdown'
 import SourcePreviewModal, { type SourcePreviewTarget } from './SourcePreviewModal'
+import { IconClose } from '../components/Icons'
 
 /** 决策 → research:result.decision.* 词典 key */
 const DECISION_KEYS: Record<string, string> = {
@@ -80,10 +82,7 @@ interface StructureEventItem {
 function ExpiryCountdown({ expiryAt, asOfRemainingMs }: { expiryAt: number; asOfRemainingMs?: number }): JSX.Element {
   const { t } = useTranslation()
   const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000)
-    return () => clearInterval(t)
-  }, [])
+  useTicker(() => setNow(Date.now()), 30_000)
   const ms = expiryAt - now
   const frozen = asOfRemainingMs !== undefined ? t('research:result.asOfRemaining', { mins: Math.floor(asOfRemainingMs / 60000) }) : ''
   if (ms <= 0) return <>{t('research:result.expired', { time: new Date(expiryAt).toLocaleString() })}{frozen}</>
@@ -404,7 +403,7 @@ export function EvidenceDrawer({ runId, open, onClose, onLocateBar, embedded = f
     <div className={embedded ? 'wb-evidence-content' : 'evidence-drawer'} role={embedded ? undefined : 'dialog'} aria-label={t('research:result.evidenceDrawerAria')}>
       <div className="drawer-head">
         <strong>{t('research:result.evidenceTitle', { count: items?.length ?? '…' })}</strong>
-        {!embedded && <button className="icon-btn" onClick={onClose} aria-label={t('common:toast.close')}>✕</button>}
+        {!embedded && <button className="icon-btn" onClick={onClose} aria-label={t('common:toast.close')}><IconClose /></button>}
       </div>
       {error && <p className="err-text">{error}</p>}
       {items !== null && items.length === 0 && <p className="muted">{t('research:result.evidenceEmpty')}</p>}

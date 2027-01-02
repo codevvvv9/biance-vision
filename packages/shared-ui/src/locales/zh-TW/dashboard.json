@@ -11,8 +11,7 @@
     },
     "loadFailed": "K 線載入失敗",
     "loading": "載入 {{symbol}} K 線…",
-    "retry": "重試",
-    "fullscreen": "全屏顯示 K 線"
+    "retry": "重試"
   },
   "table": {
     "title": "即時行情",

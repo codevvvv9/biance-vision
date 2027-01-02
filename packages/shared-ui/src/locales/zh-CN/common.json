@@ -6,7 +6,11 @@
     "overview": "大盘总览",
     "alerts": "预警中心",
     "priceAction": "价格行为",
-    "research": "研究终端"
+    "research": "研究终端",
+    "structureAlerts": "结构预警",
+    "eventContracts": "事件合约",
+    "opportunities": "交易机会",
+    "website": "官网"
   },
   "status": {
     "connected": "实时连接",
@@ -53,6 +57,18 @@
   "fullscreen": {
     "enter": "全屏显示",
     "exit": "退出全屏（Esc）"
+  },
+  "chart": {
+    "expand": "放大 K 线",
+    "exit": "退出放大",
+    "browserFullscreen": "浏览器全屏（隐藏地址栏）",
+    "focusLabel": "K 线放大",
+    "hint": "滚轮缩放 · 拖动平移 ·",
+    "hintEsc": "退出放大",
+    "alwaysIn": "Always In {{dir}} · 第 {{n}} 根起",
+    "bull": "多头",
+    "bear": "空头",
+    "signalBar": "信号棒"
   },
   "toast": {
     "close": "关闭"

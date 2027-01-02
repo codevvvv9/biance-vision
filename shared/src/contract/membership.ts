@@ -1,7 +1,8 @@
 import { z } from 'zod'
 
+// opportunities 缺省 true：存量套餐配置不含该键时按「登录即可用」放行（docs/specs/trading-opportunities.md）
 export const MembershipFeaturesSchema = z
-  .object({ chat: z.boolean(), research: z.boolean(), translate: z.boolean() })
+  .object({ chat: z.boolean(), research: z.boolean(), translate: z.boolean(), opportunities: z.boolean().default(true) })
   .strict()
 export const MembershipPlanSchema = z
   .object({

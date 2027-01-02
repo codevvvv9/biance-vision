@@ -1,0 +1,332 @@
+/* T17 双栏登录页：左 56% 深色品牌面（AuthFx 星点/行情背景 + 细同心弧线），
+   右 44% 暗色表单面（老版科技风，--panel-bg/--bv-text，2026-12-28 用户拍板弃浅色）。全部颜色走 tokens（packages/brand/tokens.css
+   与本目录 tokens.css），不写死色值；断点 ≥1024 双列，以下单列。 */
+
+.auth-split {
+  min-height: calc(100vh - 60px);
+  min-height: calc(100dvh - 60px);
+  display: flex;
+  align-items: stretch;
+  /* 抵消 .main 的上下左右 padding，双栏通铺满视口（mobile 断点同步调整） */
+  margin: -20px -22px -40px;
+}
+
+/* ---------- 左：品牌面 ---------- */
+.auth-brand-pane {
+  position: relative;
+  flex: 0 0 56%;
+  max-width: 56%;
+  overflow: hidden;
+  background: var(--bv-ink);
+  display: flex;
+  align-items: center;
+  padding: 40px clamp(28px, 5vw, 72px);
+}
+/* AuthFx 原为 fixed 全屏背景（z-index:-1），双栏下面板自带背景会盖住它：
+   提到 z-index:0 铺在面板内，内容再站到 z-index:1/2。 */
+.auth-brand-pane .auth-fx {
+  position: absolute;
+  z-index: 0;
+}
+/* 小鸭避险动态层（canvas 自绘小鸭与 K 线柱），站到星点层之上、文案之下 */
+.duck-run {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+/* 随机折线分界：SVG 接缝（暗棱/受光棱/投影）+ 表单面板 clip-path 咬合 */
+.auth-seam {
+  position: absolute;
+  left: calc(56% - 40px);
+  top: 0;
+  width: 260px;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+  overflow: visible;
+}
+/* 穿越脉冲（9s 循环，三段相位对齐）：
+   入射束 0–25% 冲向缝心 → 25% 涟漪炸开 → 出射束 26–58% 衰减穿出 */
+.seam-travel .seam-in {
+  animation: seam-in-run 9s linear infinite;
+}
+.seam-travel .seam-out {
+  opacity: 0;
+  animation: seam-out-run 9s linear infinite;
+}
+.seam-travel .seam-flash-ring,
+.seam-travel .seam-flash-core {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: seam-flash 9s ease-out infinite;
+}
+.seam-travel .seam-flash-ring2 { animation-delay: 0.18s; }
+@keyframes seam-in-run {
+  0% { transform: translateX(-250px); opacity: 0; }
+  5% { opacity: 0.95; }
+  24.5% { transform: translateX(2px); opacity: 0.95; }
+  27%, 100% { transform: translateX(10px); opacity: 0; }
+}
+@keyframes seam-out-run {
+  0%, 26% { transform: translateX(-8px); opacity: 0; }
+  31% { opacity: 0.55; }
+  56% { transform: translateX(230px); opacity: 0.25; }
+  62%, 100% { transform: translateX(250px); opacity: 0; }
+}
+@keyframes seam-flash {
+  0%, 24% { opacity: 0; transform: scale(0.2); }
+  26.5% { opacity: 0.95; transform: scale(0.55); }
+  30% { opacity: 0.45; transform: scale(1); }
+  40%, 100% { opacity: 0; transform: scale(1.8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seam-travel { display: none; }
+}
+.auth-form-pane {
+  clip-path: var(--seam-clip, none);
+}
+@media (max-width: 1023px) {
+  .auth-seam { display: none; }
+  .auth-form-pane { clip-path: none; }
+}
+.auth-brand-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 520px;
+}
+/* 表单面板顶部光束（fx-beam 同款，暗色科技风） */
+.auth-form-pane::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bv-cyan) 70%, transparent), transparent);
+  background-size: 200% 100%;
+  animation: auth-form-beam 5.2s linear infinite;
+}
+@keyframes auth-form-beam {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-form-pane::before { animation: none; }
+}
+.auth-brand-eyebrow {
+  margin: 0;
+  color: var(--bv-muted);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+}
+.auth-brand-title {
+  margin: 14px 0;
+  font-size: clamp(30px, 3vw, 42px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--bv-text);
+}
+.auth-brand-promise {
+  margin: 0;
+  font-size: 17px;
+  color: var(--bv-muted);
+}
+.auth-brand-facts {
+  margin: 44px 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 32px;
+  width: max-content;
+}
+.auth-brand-facts dt {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--bv-cyan);
+}
+.auth-brand-facts dd {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--bv-muted);
+}
+
+/* ---------- 右：表单面 ---------- */
+.auth-form-pane {
+  position: relative;
+  flex: 1 1 44%;
+  min-width: 0;
+  background: linear-gradient(180deg, var(--panel-bg), color-mix(in srgb, var(--panel-bg) 88%, var(--bv-ink)));
+  color: var(--bv-text);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 48px clamp(24px, 4vw, 64px);
+}
+/* 角落语言切换（沿用 components.css 的 .auth-lang 定位，配色随暗色面） */
+.auth-form-pane .auth-lang a,
+.auth-form-pane .auth-lang button {
+  color: var(--bv-muted);
+}
+.auth-form-pane .lang-menu .icon-btn {
+  background: transparent;
+  border-color: var(--line-2);
+  color: var(--bv-muted);
+}
+.auth-form-pane .lang-menu .icon-btn:hover,
+.auth-form-pane .lang-menu .icon-btn.active {
+  color: var(--bv-text);
+  border-color: var(--bv-cyan);
+}
+.auth-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+.auth-pane-brand-name {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--bv-text);
+}
+.auth-pane-brand-name small {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--bv-muted);
+  margin-top: 2px;
+}
+.auth-pane-title {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--bv-text);
+}
+.auth-pane-lead {
+  margin: 0 0 24px;
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--bv-muted);
+}
+.auth-form-pane .auth-field > span {
+  color: var(--bv-text);
+}
+/* 必填红星 */
+.auth-required {
+  font-style: normal;
+  color: var(--down);
+  margin-left: 3px;
+}
+.auth-form-pane .auth-field input {
+  background: transparent;
+  border: 1px solid var(--line-2);
+  color: var(--bv-text);
+}
+.auth-form-pane .auth-field input::placeholder {
+  color: var(--bv-muted);
+  opacity: 0.8;
+}
+.auth-form-pane .auth-field input:focus {
+  border-color: var(--bv-cyan);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bv-cyan) 18%, transparent);
+}
+.auth-form-pane .auth-field input[aria-invalid] {
+  border-color: color-mix(in srgb, var(--down) 60%, var(--line-2));
+}
+.auth-password-box {
+  position: relative;
+  display: block;
+}
+.auth-password-box input {
+  width: 100%;
+  padding-right: 42px;
+}
+.auth-password-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--bv-muted);
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.auth-password-toggle:hover {
+  color: var(--bv-cyan);
+}
+.auth-field-error {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--down);
+}
+.auth-field-hint {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--bv-muted);
+}
+.auth-agreement {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--bv-text);
+  cursor: pointer;
+}
+.auth-agreement input {
+  margin-top: 3px;
+  accent-color: var(--bv-cyan);
+}
+.auth-agreement a {
+  color: var(--bv-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.auth-form-pane .auth-error {
+  background: color-mix(in srgb, var(--down) 8%, var(--panel-bg));
+  border-color: color-mix(in srgb, var(--down) 35%, transparent);
+  color: var(--down);
+}
+.auth-form-pane .auth-submit {
+  letter-spacing: 0.35em;
+  text-indent: 0.35em;
+}
+.auth-form-pane .auth-foot {
+  color: var(--bv-muted);
+  margin-top: 18px;
+}
+.auth-form-pane .auth-foot a {
+  color: var(--bv-text);
+}
+
+/* ---------- 响应式：≥1024 双列，以下单列（品牌面收起，只留表单 + 小品牌行） ---------- */
+@media (max-width: 1023px) {
+  .auth-split {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .auth-brand-pane {
+    display: none;
+  }
+  .auth-form-pane {
+    padding: 40px 20px calc(40px + env(safe-area-inset-bottom, 0px));
+  }
+  .auth-split {
+    margin: -14px -12px -30px;
+  }
+}

@@ -11,8 +11,7 @@
     },
     "loadFailed": "Failed to load candles",
     "loading": "Loading {{symbol}} candles…",
-    "retry": "Retry",
-    "fullscreen": "Show chart full screen"
+    "retry": "Retry"
   },
   "table": {
     "title": "Live Markets",

@@ -17,6 +17,7 @@ import researchZh from '../locales/zh-CN/research.json'
 import aiZh from '../locales/zh-CN/ai.json'
 import adminZh from '../locales/zh-CN/admin.json'
 import errorsZh from '../locales/zh-CN/errors.json'
+import opportunitiesZh from '../locales/zh-CN/opportunities.json'
 import commonTw from '../locales/zh-TW/common.json'
 import authTw from '../locales/zh-TW/auth.json'
 import dashboardTw from '../locales/zh-TW/dashboard.json'
@@ -27,6 +28,7 @@ import researchTw from '../locales/zh-TW/research.json'
 import aiTw from '../locales/zh-TW/ai.json'
 import adminTw from '../locales/zh-TW/admin.json'
 import errorsTw from '../locales/zh-TW/errors.json'
+import opportunitiesTw from '../locales/zh-TW/opportunities.json'
 import commonEn from '../locales/en-US/common.json'
 import authEn from '../locales/en-US/auth.json'
 import dashboardEn from '../locales/en-US/dashboard.json'
@@ -37,6 +39,7 @@ import researchEn from '../locales/en-US/research.json'
 import aiEn from '../locales/en-US/ai.json'
 import adminEn from '../locales/en-US/admin.json'
 import errorsEn from '../locales/en-US/errors.json'
+import opportunitiesEn from '../locales/en-US/opportunities.json'
 
 export type AppLocale = 'zh-CN' | 'zh-TW' | 'en-US'
 /** 内容语言（shared 包双语数据/研究 run 的语种）：繁体 UI 归一到简体内容源 */
@@ -47,9 +50,9 @@ void i18n
   .use(initReactI18next)
   .init({
     resources: {
-      'zh-CN': { common: commonZh, auth: authZh, dashboard: dashboardZh, movers: moversZh, alerts: alertsZh, brooks: brooksZh, research: researchZh, ai: aiZh, admin: adminZh, errors: errorsZh },
-      'zh-TW': { common: commonTw, auth: authTw, dashboard: dashboardTw, movers: moversTw, alerts: alertsTw, brooks: brooksTw, research: researchTw, ai: aiTw, admin: adminTw, errors: errorsTw },
-      'en-US': { common: commonEn, auth: authEn, dashboard: dashboardEn, movers: moversEn, alerts: alertsEn, brooks: brooksEn, research: researchEn, ai: aiEn, admin: adminEn, errors: errorsEn },
+      'zh-CN': { common: commonZh, auth: authZh, dashboard: dashboardZh, movers: moversZh, alerts: alertsZh, brooks: brooksZh, research: researchZh, ai: aiZh, admin: adminZh, errors: errorsZh, opportunities: opportunitiesZh },
+      'zh-TW': { common: commonTw, auth: authTw, dashboard: dashboardTw, movers: moversTw, alerts: alertsTw, brooks: brooksTw, research: researchTw, ai: aiTw, admin: adminTw, errors: errorsTw, opportunities: opportunitiesTw },
+      'en-US': { common: commonEn, auth: authEn, dashboard: dashboardEn, movers: moversEn, alerts: alertsEn, brooks: brooksEn, research: researchEn, ai: aiEn, admin: adminEn, errors: errorsEn, opportunities: opportunitiesEn },
     },
     // 不显式传 lng：显式值会顶掉 LanguageDetector，localStorage 的偏好（app-lang）
     // 刷新后不生效；无存储值时由 fallbackLng 兜底为中文首访默认

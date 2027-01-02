@@ -15,6 +15,7 @@ import { sql } from 'drizzle-orm'
 import { getDb, isDbAvailable } from '../db.js'
 import { sanitizeForLog } from '../security/logProjection.js'
 import { record } from '../logger.js'
+import { createTicker } from 'biance-vision-brooks'
 
 const MAX_QUEUE_ITEMS = 1000
 const MAX_QUEUE_BYTES = 4 * 1024 * 1024
@@ -51,7 +52,7 @@ export interface SinkStats {
 let queue: QueuedEvent[] = []
 let queueBytes = 0
 let dropped = 0
-let flushTimer: NodeJS.Timeout | null = null
+let flushTicker: ReturnType<typeof createTicker> | null = null
 let flushing = false
 let circuitOpenUntil = 0
 let lastErrorAt: number | null = null
@@ -161,18 +162,20 @@ export function startDiagnosticSink(): void {
 function start(): void {
   if (started) return
   started = true
-  flushTimer = setInterval(() => {
+  // 旧实现 flushTimer.unref()：diagnosticSink 仅由常驻 api 进程启动（startDiagnosticSink
+  // 组合根调用），CLI 脚本不 import 本模块的启动路径，无需 unref
+  flushTicker = createTicker(() => {
     void flush()
   }, FLUSH_INTERVAL_MS)
-  flushTimer.unref()
+  flushTicker.start()
 }
 
 /** 停止并尽力 flush（≤2s）；幂等。 */
 export async function stopDiagnosticSink(): Promise<void> {
   if (!started) return
-  if (flushTimer !== null) {
-    clearInterval(flushTimer)
-    flushTimer = null
+  if (flushTicker !== null) {
+    flushTicker.stop()
+    flushTicker = null
   }
   const deadline = Date.now() + 2000
   while (queue.length > 0 && Date.now() < deadline) {

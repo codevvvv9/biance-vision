@@ -252,3 +252,9 @@ readOnly 模式（经历史入口进入 / allowed=false 在主体中）由页面
 研究与行情颜色、会话与存储标识维持现有契约。官网首屏左文右 SVG 叙事，移动端上下排列，
 研究演示紧随其后；叙事支持暂停、重播、键盘与触控，视口外/后台暂停，减少动态效果/无 JS 静态降级。
 详细验收记录在 `docs/duckstrat-brand.md`，不改变研究数据、SSE 协议或历史回答。
+
+## 交易机会（2026-12-28，implemented）
+
+单一导航注册表 `web/src/nav/registry.ts`：顶栏、工作台侧栏、手机导航三处都从 `NAV_ITEMS` 渲染；新增「事件合约 /event-contracts」「交易机会 /opportunities（登录后默认落地页）」，研究终端入口移至 Header 用户菜单，导航无「重要新闻」。未登录访问两页落到登录并保留 `returnTo`。
+
+`/opportunities`：机会卡＝四道闸门条（①排雷 ②方向一致 ③周期匹配 ④保本≤58%，带文字态：通过/排除/待定/未评估）+ 事件合约收盘后 120 秒倒计时条；永续卡＝六项检查清单 + 交易计划表与 R 阶梯；持仓跟踪卡；右栏今日纪律（槽位/停手）、下一根收盘、监控状态；已排除与历史 tab；加载/空/错误/满额横幅独立视觉态；详情 `?event=` 深链弹层（十项检查证据、BrooksChart 按 `swingK` 与 `asOf=closeTime` 重算、提醒时间线、付出/到账录入）。`/event-contracts`：四档梯子（数据 `/ladder`）、信号→周期对照表（渲染自 `PLAYBOOKS`，不手写第二份）、今日下单与结算（关联事件报价）。手册抽屉 `PlaybookDrawer`：只读区渲染自 `PLAYBOOKS`，可编辑区按 `PlaybookSettingsSchema` 校验（必填红星+失焦校验+人话提示+聚焦第一错），恢复默认/保存/Escape/焦点约束。数值全部由后端或共享纯函数计算，前端只渲染，数据值不做动画；样式只用 tokens 变量（`opportunities.css`、`playbook-drawer.css` 独立文件）。

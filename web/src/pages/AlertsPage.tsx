@@ -9,6 +9,7 @@ import { Dropdown } from '../research/Dropdown'
 import { useLayerFocus } from '../hooks/useLayerFocus'
 import { fmtDateTime, fmtPct, fmtPrice } from '../utils'
 import type { AlertRule, RuleType, Settings } from '../types'
+import { IconClose } from '../components/Icons'
 
 const TYPE_KEYS: Record<RuleType, string> = {
   price_above: 'alerts:type.price_above',
@@ -363,7 +364,7 @@ function PriceAlertsPage(): JSX.Element {
                 {t('alerts:help.title')}
               </h3>
               <button className="modal-close" onClick={() => setHelpOpen(false)} aria-label={t('alerts:help.close')}>
-                ✕
+                <IconClose />
               </button>
             </div>
             <div className="modal-body">

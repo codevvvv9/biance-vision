@@ -9,6 +9,8 @@
  * - 剩余期限必须落入已验证期限桶（容差默认 20%），否则概率/EV 不可用。
  */
 
+import { breakevenWinRate } from 'biance-vision-brooks'
+
 export interface EventQuoteNums {
   stake: number
   totalPayout: number
@@ -36,11 +38,12 @@ export function evaluateEvent(q: EventQuoteNums, pWin: number | null, pTie = 0):
   const winAmount = q.totalPayout - q.stake
   const loseAmount = q.stake
   const hasTieRefund = q.tieRefund === true
-  const breakevenWinRate = q.totalPayout > 0 ? q.stake / q.totalPayout : NaN
+  // 公式单一来源：shared/src/opportunity/gate.ts（机会闸门④同源）
+  const breakevenWinRate_ = breakevenWinRate(q.stake, q.totalPayout)
 
   if (pWin === null) {
     return {
-      breakevenWinRate,
+      breakevenWinRate: breakevenWinRate_,
       winAmount,
       loseAmount,
       hasTieRefund,
@@ -50,7 +53,7 @@ export function evaluateEvent(q: EventQuoteNums, pWin: number | null, pTie = 0):
   }
   if (!(pWin >= 0 && pWin <= 1)) {
     return {
-      breakevenWinRate,
+      breakevenWinRate: breakevenWinRate_,
       winAmount,
       loseAmount,
       hasTieRefund,
@@ -62,7 +65,7 @@ export function evaluateEvent(q: EventQuoteNums, pWin: number | null, pTie = 0):
   const pLose = 1 - pWin - tie
   // 平价退款分支净收益为 0（退回本金），只从输家概率中扣除
   const expectedNet = pWin * winAmount - pLose * loseAmount
-  return { breakevenWinRate, winAmount, loseAmount, hasTieRefund, expectedNet, unavailableReason: null }
+  return { breakevenWinRate: breakevenWinRate_, winAmount, loseAmount, hasTieRefund, expectedNet, unavailableReason: null }
 }
 
 export interface HorizonBucket {

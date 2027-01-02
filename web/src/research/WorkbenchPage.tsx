@@ -7,12 +7,14 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useTranslation } from 'react-i18next'
 import type { EventQuote, Position, ResearchRun } from 'biance-vision-brooks'
 import { PRESET_CRYPTO_SYMBOLS, STOCK_SYMBOLS, isStockSymbol } from 'biance-vision-brooks'
+import { useTicker } from '../hooks/useTicker'
 
 /** 交易对候选（单一数据源派生：预置注册表，含证券标的） */
 const SYMBOL_SUGGESTIONS = [...PRESET_CRYPTO_SYMBOLS, ...STOCK_SYMBOLS]
 import { api } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { Logo } from '../components/Header'
+import { mainNavItems } from '../nav/registry'
 import MiniMarkdown from '../components/MiniMarkdown'
 import NotificationButton from '../components/NotificationButton'
 import CitationBadges from './CitationBadges'
@@ -36,6 +38,7 @@ import { useResearchRun } from './useResearchRun'
 import { useLayerFocus } from '../hooks/useLayerFocus'
 import { RESEARCH_CHART_INTERVAL } from './chartInterval'
 import './workbench.css'
+import { IconArrowUp, IconArrowUpRight, IconBell, IconClock, IconClose, IconGrid, IconMenu, IconPlus, IconPulse, IconSpark } from '../components/Icons'
 
 const WorkbenchChart = lazy(() => import('./WorkbenchChart'))
 type Scene = 'spot' | 'perp' | 'event'
@@ -212,9 +215,9 @@ function WorkbenchContent({ readOnly }: { readOnly: boolean }): JSX.Element {
   useEffect(() => {
     if (!toolsOpen) return
     void refreshTools()
-    const timer = setInterval(() => void refreshTools(), 30000)
-    return () => clearInterval(timer)
   }, [toolsOpen, refreshTools])
+  // 工具面板打开期间 30s 轮询：useTicker 自调度，关闭/卸载即 stop()
+  useTicker(() => void refreshTools(), 30000, { enabled: toolsOpen })
   useEffect(() => {
     if (!user || conv.busy || conv.cardBusy !== null) return
     let alive = true
@@ -341,7 +344,7 @@ function WorkbenchContent({ readOnly }: { readOnly: boolean }): JSX.Element {
   const citationIds = [...new Set(tracker.result?.claims.flatMap(c => c.evidenceIds) ?? [])]
   const bubble = run ? <RunBubble run={run} steps={tracker.steps} result={tracker.result} sseError={tracker.sseError} sseConn={tracker.sseConn} degraded={tracker.degraded} details={tracker.details} securityInterrupt={tracker.securityInterrupt}
     onCancel={() => void tracker.cancelRun()} onRetry={() => void retry()} onCitation={id => openPanel('evidence', id)} onFollowUp={onFollowUp}
-    footer={<div className="wb-run-actions"><button onClick={() => openPanel('evidence')}>{t('research:wb.viewEvidence')}</button><button onClick={() => openPanel('chart')}>{t('research:wb.viewChart')}</button><span>{run.symbol} · {run.horizon} · {new Date(run.asOf).toLocaleString()}</span></div>} /> : null
+    footer={<div className="wb-run-actions"><button onClick={() => openPanel('evidence')}>{t('research:wb.viewEvidence')}<IconArrowUpRight /></button><button onClick={() => openPanel('chart')}>{t('research:wb.viewChart')}<IconArrowUpRight /></button><span>{run.symbol} · {run.horizon} · {new Date(run.asOf).toLocaleString()}</span></div>} /> : null
   const visibleMessages = conv.messages.filter(m => m.text || m.card || m.runId)
   const hasInlineRun = conv.messages.some(m => m.runId === run?.id)
   const welcome = visibleMessages.length === 0 && !run && !runLoading
@@ -350,8 +353,8 @@ function WorkbenchContent({ readOnly }: { readOnly: boolean }): JSX.Element {
   return <div className={`workbench ${collapsed ? 'wb-collapsed' : ''}`} style={{ '--wb-panel-width': `${panelWidth}px` } as CSSProperties}>
     {compact && navOpen && <button className="wb-shade" aria-label={t('research:wb.closeNavAria')} onClick={() => setNavOpen(false)} />}
     <aside ref={navRef} tabIndex={-1} className={`wb-sidebar ${navOpen ? 'is-open' : ''}`} role={compact ? 'dialog' : undefined} aria-modal={compact && navOpen || undefined} aria-label={t('research:wb.navAria')}>
-      <div className="wb-brand"><Link to="/research?ui=dev" aria-label={t('research:wb.homeAria')}><Logo /><span>{brand.name}<span className="wb-brand-sub">{t('research:wb.brandSub')}</span></span></Link><button className="wb-icon" aria-label={collapsed ? t('research:wb.expandNav') : t('research:wb.collapseNav')} onClick={() => compact ? setNavOpen(false) : setCollapsed(!collapsed)}>☷</button></div>
-      <button className="wb-new" disabled={conv.busy || conv.cardBusy !== null || retryBusy || readOnly} onClick={newChat}><span aria-hidden>＋</span><span className="wb-nav-text">{t('research:wb.newChat')}</span></button>
+      <div className="wb-brand"><Link to="/research?ui=dev" aria-label={t('research:wb.homeAria')}><Logo /><span>{brand.name}<span className="wb-brand-sub">{t('research:wb.brandSub')}</span></span></Link><button className="wb-icon" aria-label={collapsed ? t('research:wb.expandNav') : t('research:wb.collapseNav')} onClick={() => compact ? setNavOpen(false) : setCollapsed(!collapsed)}><IconMenu /></button></div>
+      <button className="wb-new" disabled={conv.busy || conv.cardBusy !== null || retryBusy || readOnly} onClick={newChat}><span aria-hidden><IconPlus /></span><span className="wb-nav-text">{t('research:wb.newChat')}</span></button>
       <div className="wb-history"><div className="wb-section-title">{t('research:wb.historyTitle')}</div>
         {!user ? <div className="wb-history-empty"><span aria-hidden>◌</span><p>{t('research:wb.loginToSave').split('\n').map((line, i, arr) => <span key={i}>{line}{i < arr.length - 1 && <br />}</span>)}</p></div> : <>
           {conv.historyError && <div className="wb-history-error" role="alert">{conv.historyError}<button onClick={() => void conv.refreshConversations()}>{t('research:wb.retry')}</button></div>}
@@ -361,12 +364,18 @@ function WorkbenchContent({ readOnly }: { readOnly: boolean }): JSX.Element {
               onClick={() => { setNavOpen(false); nearBottom.current = true; updateUrl({ conversation: c.id, run: null }) }}>{c.title || t('research:wb.untitled')}</button></div>)}
         </>}
       </div>
-      <div className="wb-sidebar-foot"><nav aria-label={t('research:wb.otherWorkbench')}><Link to="/dashboard">◫ <span>{t('research:wb.markets')}</span></Link><a href={`/${websiteLocale}`}>↗ <span>{t('research:wb.websiteLink')}</span></a><Link to="/brooks">⌁ <span>{t('research:wb.priceAction')}</span></Link>{user && <Link to={`/alerts?tab=structure&symbol=${encodeURIComponent(symbol)}&marketType=${context.marketType}&interval=${RESEARCH_CHART_INTERVAL[horizon]}`} aria-label={t('alerts:structure.title')}>◉ <span>{t('alerts:structure.title')}</span></Link>}</nav>
-        <div className="wb-account">{user ? <><span className="wb-avatar">{user.username.slice(0, 1).toUpperCase()}</span><span className="wb-account-name">{user.username}</span><button onClick={() => void logout()} aria-label={t('research:wb.logoutAria')}>{t('research:wb.logout')}</button></> : <button className="wb-login" onClick={login}><span className="wb-avatar">↗</span><span>{t('research:wb.login')}</span></button>}</div>
+      <div className="wb-sidebar-foot"><nav aria-label={t('research:wb.otherWorkbench')}>{mainNavItems().map((item) => {
+        // 侧栏其它工作台入口的线性 SVG 图标（规范 §3.1：不用 Unicode 字符当图标）
+        const glyph: Record<string, JSX.Element> = { dashboard: <IconGrid />, priceAction: <IconPulse />, alerts: <IconBell />, eventContracts: <IconClock />, opportunities: <IconSpark />, website: <IconArrowUpRight /> }
+        // 结构预警入口保留动态 symbol/marketType/interval（断言依赖 interval 参数）
+        const to = item.id === 'alerts' && user ? `/alerts?tab=structure&symbol=${encodeURIComponent(symbol)}&marketType=${context.marketType}&interval=${RESEARCH_CHART_INTERVAL[horizon]}` : item.to
+        return item.external ? <a key={item.id} href={`/${websiteLocale}`}>{glyph[item.id] ?? null} <span>{t(item.labelKey)}</span></a> : <Link key={item.id} to={to} aria-label={item.id === 'alerts' ? t('alerts:structure.title') : undefined}>{glyph[item.id] ?? null} <span>{t(item.labelKey)}</span></Link>
+      })}</nav>
+        <div className="wb-account">{user ? <><span className="wb-avatar">{user.username.slice(0, 1).toUpperCase()}</span><span className="wb-account-name">{user.username}</span><button onClick={() => void logout()} aria-label={t('research:wb.logoutAria')}>{t('research:wb.logout')}</button></> : <button className="wb-login" onClick={login}><span className="wb-avatar"><IconArrowUpRight /></span><span>{t('research:wb.login')}</span></button>}</div>
       </div>
     </aside>
     <main className="wb-main">
-      <header className="wb-top"><button className="wb-icon wb-mobile-menu" aria-label={t('research:wb.openNavAria')} onClick={() => setNavOpen(true)}>☷</button><div className="wb-title">{title}<span>{t('research:wb.workbenchTitle')} <em>DEV</em></span></div><NotificationButton /><UiModeSwitch disabled={conv.busy || conv.cardBusy !== null || retryBusy} conversationId={conv.convId ?? selectedConversation} runId={run?.id ?? selectedRun} /></header>
+      <header className="wb-top"><button className="wb-icon wb-mobile-menu" aria-label={t('research:wb.openNavAria')} onClick={() => setNavOpen(true)}><IconMenu /></button><div className="wb-title">{title}<span>{t('research:wb.workbenchTitle')} <em>DEV</em></span></div><NotificationButton /><UiModeSwitch disabled={conv.busy || conv.cardBusy !== null || retryBusy} conversationId={conv.convId ?? selectedConversation} runId={run?.id ?? selectedRun} /></header>
       <nav className="wb-mobile-views" aria-label={t('research:wb.viewsAria')}>{(['chart', 'chat', 'evidence'] as const).map(v => <button key={v} aria-pressed={v === 'chat' ? panel === null : panel === v} onClick={() => v === 'chat' ? setPanel(null) : openPanel(v)}>{v === 'chart' ? t('research:main.tabChart') : v === 'chat' ? t('research:main.tabChat') : t('research:main.tabEvidence')}</button>)}</nav>
       <div className={`wb-chat-area ${welcome ? 'is-welcome' : ''}`}>
         <div className="wb-log" ref={logRef} tabIndex={0} aria-label={t('research:wb.researchChatAria')}
@@ -381,14 +390,14 @@ function WorkbenchContent({ readOnly }: { readOnly: boolean }): JSX.Element {
             if (nearBottom.current) setUnread(false)
           }}>
           <div className="wb-thread">
-            {welcome && <section className="wb-welcome"><div className="wb-welcome-icon"><Logo /></div><div className="wb-eyebrow">{t('research:wb.eyebrow')}</div><h1>{t('research:wb.heroTitle1')}<br /><span>{t('research:wb.heroTitle2')}</span></h1><p>{t('research:wb.heroDesc')}</p><div className="wb-suggestions">{(t(`research:scene.${scene}.examples`, { returnObjects: true }) as string[]).slice(0, inputCfg.suggestionLimit).map(q => <button key={q} onClick={() => { setDrafts(d => ({ ...d, [scene]: q })); inputRef.current?.focus() }}>{q}<span aria-hidden>↗</span></button>)}</div></section>}
+            {welcome && <section className="wb-welcome"><div className="wb-welcome-icon"><Logo /></div><div className="wb-eyebrow">{t('research:wb.eyebrow')}</div><h1>{t('research:wb.heroTitle1')}<br /><span>{t('research:wb.heroTitle2')}</span></h1><p>{t('research:wb.heroDesc')}</p><div className="wb-suggestions">{(t(`research:scene.${scene}.examples`, { returnObjects: true }) as string[]).slice(0, inputCfg.suggestionLimit).map(q => <button key={q} onClick={() => { setDrafts(d => ({ ...d, [scene]: q })); inputRef.current?.focus() }}>{q}<span aria-hidden><IconArrowUpRight /></span></button>)}</div></section>}
             {conv.loadingConversation && <p role="status" className="wb-caption">{t('research:wb.restoring')}</p>}
             {!conv.loadingConversation && conv.messages.map((m, i) => (!m.text && !m.card && !m.runId) ? null : <article key={i} className={`wb-message ${m.role}`}>
               <div className="wb-message-label">{m.role === 'user' ? t('research:wb.you') : brand.name}</div><div className="wb-message-body">{m.text && (m.role === 'user' ? <p className="wb-user-text">{m.text}</p> : <MiniMarkdown text={m.text} />)}
                 {m.text !== '' && <MessageTranslate text={m.text} />}
                 {m.citations !== undefined && <CitationBadges citations={m.citations} />}
                 {m.card && <PositionConfirmCard card={m.card} busy={conv.cardBusy !== null} onResolve={confirm => void conv.resolveCard(i, confirm)} />}
-                {m.runId && (m.runId === run?.id ? bubble : <button className="wb-run-link" disabled={running || conv.busy} onClick={() => updateUrl({ run: m.runId! })}>{t('research:wb.viewThisRun', { id: m.runId.slice(0, 8) })}</button>)}</div>
+                {m.runId && (m.runId === run?.id ? bubble : <button className="wb-run-link" disabled={running || conv.busy} onClick={() => updateUrl({ run: m.runId! })}>{t('research:wb.viewThisRun', { id: m.runId.slice(0, 8) })}<IconArrowUpRight /></button>)}</div>
             </article>)}
             {(run || visibleMessages.some(m => m.role === 'assistant')) && <details className="wb-result-help"><summary>{t('research:wb.resultHelpTitle')}</summary><p>{t('research:wb.resultHelpBody')}</p><a href={`/${websiteLocale}/guides/reading-research-results`}>{t('research:wb.resultHelpLink')}</a></details>}
             {conv.busy && <p className="wb-thinking" role="status"><span />{t('research:wb.understanding')}</p>}
@@ -416,7 +425,7 @@ function WorkbenchContent({ readOnly }: { readOnly: boolean }): JSX.Element {
           }}>{(Object.keys(SCENES) as Scene[]).map(s => <button key={s} id={`scene-${s}`} role="tab" tabIndex={scene === s ? 0 : -1} aria-selected={scene === s} aria-controls="wb-composer-panel" disabled={locked} onClick={() => changeScene(s)}>{t(`research:scene.${s}.label`)}</button>)}</div>
             <div role="tabpanel" id="wb-composer-panel" aria-labelledby={`scene-${scene}`}><textarea ref={inputRef} aria-label={t('research:wb.questionAria')} value={drafts[scene]} placeholder={inputCfg.placeholder[scene] ?? t(`research:scene.${scene}.hint`)} maxLength={2000} rows={3} onChange={e => setDrafts(d => ({ ...d, [scene]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }} />
               <div className="wb-compose-tools"><div className="wb-context"><label><span className="sr-only">{t('research:wb.symbolAria')}</span><Combobox ariaLabel={t('research:wb.symbolAria')} value={symbol} disabled={locked} onChange={v => { setSymbol(v.toUpperCase()); setPositionId(''); setQuoteId('') }} suggestions={SYMBOL_SUGGESTIONS} /></label><label><span className="sr-only">{t('research:wb.horizonAria')}</span><Dropdown ariaLabel={t('research:wb.horizonAria')} value={horizon} disabled={locked} onChange={v => setHorizon(v)} options={(['10m', '30m', '1h', '1d', '1w'] as Horizon[]).map(h => ({ value: h, label: `${h}${h === '1w' ? t('research:wb.h1wSuffix') : ''}` }))} /></label></div>
-                <div className="wb-send-tools">{scene !== 'spot' && <button className="wb-tool" disabled={locked} onClick={() => user ? setToolsOpen(true) : login()}>{scene === 'perp' ? (positionId ? t('research:wb.positionLinked') : t('research:wb.positionTools')) : (quoteId ? t('research:wb.quoteLinked') : t('research:wb.quoteTools'))}</button>}<button className="wb-send" aria-label={user ? t('research:wb.sendAria') : t('research:wb.sendLoginAria')} disabled={locked || isStockSymbol(symbol) || quota?.remaining === 0 || !drafts[scene].trim()} onClick={() => void send()}>{conv.busy ? '…' : '↑'}</button></div>
+                <div className="wb-send-tools">{scene !== 'spot' && <button className="wb-tool" disabled={locked} onClick={() => user ? setToolsOpen(true) : login()}>{scene === 'perp' ? (positionId ? t('research:wb.positionLinked') : t('research:wb.positionTools')) : (quoteId ? t('research:wb.quoteLinked') : t('research:wb.quoteTools'))}</button>}<button className="wb-send" aria-label={user ? t('research:wb.sendAria') : t('research:wb.sendLoginAria')} disabled={locked || isStockSymbol(symbol) || quota?.remaining === 0 || !drafts[scene].trim()} onClick={() => void send()}>{conv.busy ? '…' : <IconArrowUp />}</button></div>
               </div>
             </div>
           </div>
@@ -428,11 +437,11 @@ function WorkbenchContent({ readOnly }: { readOnly: boolean }): JSX.Element {
       {compact && <div className="wb-shade wb-panel-shade" onClick={() => setPanel(null)} />}
       <aside ref={panelRef} tabIndex={-1} className="wb-detail" role={compact ? 'dialog' : 'region'} aria-modal={compact || undefined} aria-label={t('research:wb.detailAria')}>
         {!compact && <div className="wb-resizer" role="separator" aria-label={t('research:wb.resizerAria')} aria-orientation="vertical" aria-valuenow={panelWidth} aria-valuemin={340} aria-valuemax={700} tabIndex={0} onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setPanelWidth(w => Math.max(340, Math.min(700, w + (e.key === 'ArrowLeft' ? 20 : -20)))) } }} onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) setPanelWidth(Math.max(340, Math.min(700, window.innerWidth - e.clientX))) }} onPointerUp={e => e.currentTarget.releasePointerCapture(e.pointerId)} />}
-        <div className="wb-detail-head"><div className="wb-detail-tabs">{(['evidence', 'chart'] as const).map(p => <button key={p} aria-pressed={panel === p} onClick={() => setPanel(p)}>{p === 'evidence' ? t('research:wb.tabEvidence') : t('research:wb.tabChart')}</button>)}</div><button className="wb-icon" aria-label={t('research:wb.closeDetailAria')} onClick={() => setPanel(null)}>✕</button></div>
+        <div className="wb-detail-head"><div className="wb-detail-tabs">{(['evidence', 'chart'] as const).map(p => <button key={p} aria-pressed={panel === p} onClick={() => setPanel(p)}>{p === 'evidence' ? t('research:wb.tabEvidence') : t('research:wb.tabChart')}</button>)}</div><button className="wb-icon" aria-label={t('research:wb.closeDetailAria')} onClick={() => setPanel(null)}><IconClose /></button></div>
         <div className="wb-detail-body">{!user ? <p className="wb-caption">{t('research:wb.loginForEvidence')}</p> : !run ? <p className="wb-caption">{t('research:wb.noRunYet')}</p> : <><p className="wb-caption">{t('research:wb.runMeta', { id: run.id.slice(0, 8), symbol: run.symbol })}<br />{new Date(run.asOf).toLocaleString()}</p>{panel === 'evidence' ? <EvidenceDrawer key={run.id} runId={run.id} open embedded selectedEvidenceId={evidenceId} citationIds={citationIds} onClose={() => setPanel(null)} onLocateBar={time => { setHighlightTime(time); setPanel('chart') }} /> : <Suspense fallback={<p role="status">{t('research:wb.loadingChart')}</p>}><WorkbenchChart key={run.id} run={run} result={tracker.result} highlightTime={highlightTime} /></Suspense>}</> }</div>
       </aside>
     </>}
-    {toolsOpen && user && <div className="wb-modal-shade" onClick={() => setToolsOpen(false)}><div ref={toolsRef} tabIndex={-1} className="wb-tools-modal" role="dialog" aria-modal="true" aria-label={scene === 'perp' ? t('research:wb.toolsAriaPerp') : t('research:wb.toolsAriaEvent')} onClick={e => e.stopPropagation()}><div className="wb-detail-head"><strong>{scene === 'perp' ? t('research:wb.toolsAriaPerp') : t('research:wb.toolsAriaEvent')} · {symbol}</strong><button className="wb-icon" aria-label={t('research:wb.toolsCloseAria')} onClick={() => setToolsOpen(false)}>✕</button></div><div className="wb-tools-body">{dataError && <p className="err-text" role="alert">{t('research:wb.dataLoadFailed', { msg: dataError })}<button onClick={() => void refreshTools()}>{t('research:wb.retry')}</button></p>}
+    {toolsOpen && user && <div className="wb-modal-shade" onClick={() => setToolsOpen(false)}><div ref={toolsRef} tabIndex={-1} className="wb-tools-modal" role="dialog" aria-modal="true" aria-label={scene === 'perp' ? t('research:wb.toolsAriaPerp') : t('research:wb.toolsAriaEvent')} onClick={e => e.stopPropagation()}><div className="wb-detail-head"><strong>{scene === 'perp' ? t('research:wb.toolsAriaPerp') : t('research:wb.toolsAriaEvent')} · {symbol}</strong><button className="wb-icon" aria-label={t('research:wb.toolsCloseAria')} onClick={() => setToolsOpen(false)}><IconClose /></button></div><div className="wb-tools-body">{dataError && <p className="err-text" role="alert">{t('research:wb.dataLoadFailed', { msg: dataError })}<button onClick={() => void refreshTools()}>{t('research:wb.retry')}</button></p>}
       <label className="wb-associated">{scene === 'perp' ? t('research:wb.linkPosition') : t('research:wb.linkQuote')}<Dropdown ariaLabel={t('research:wb.linkAria')} value={scene === 'perp' ? positionId : quoteId} onChange={v => scene === 'perp' ? setPositionId(v) : setQuoteId(v)} options={[{ value: '', label: t('research:wb.noLink') }, ...(scene === 'perp' ? positions.filter(p => p.symbol === symbol).map(p => ({ value: p.id, label: `${p.symbol} · ${p.side} · ${p.qty} @ ${p.entryPrice}${p.isStale ? t('research:wb.staleReconfirm') : ''}` })) : quotes.filter(q => q.symbol === symbol).map(q => ({ value: q.id, label: `${q.symbol} · ${q.direction} ${q.strikePrice} · ${new Date(q.expiryAt).toLocaleString()}` })))]} /></label>
       {scene === 'perp' ? <PositionForm symbol={symbol} onSaved={p => { if (composerRef.current.scene === 'perp' && composerRef.current.symbol === p.symbol) setPositionId(p.id); void refreshTools() }} /> : <><QuoteForm symbol={symbol} onSaved={q => { if (composerRef.current.scene === 'event' && composerRef.current.symbol === q.symbol) setQuoteId(q.id); void refreshTools() }} /><SettlementList quotes={quotes.filter(q => q.symbol === symbol)} onChanged={refreshTools} /></>}
       <button className="btn btn-primary wb-tools-done" onClick={() => setToolsOpen(false)}>{t('research:wb.done')}</button>

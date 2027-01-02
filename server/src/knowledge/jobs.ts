@@ -6,6 +6,7 @@ import type PgBoss from 'pg-boss'
 import { Q_KNOWLEDGE_PARSE, getBoss } from '../queue.js'
 import { processDocument } from './pipeline.js'
 import { kv, log } from '../logger.js'
+import { createTicker } from 'biance-vision-brooks'
 
 export type KnowledgeParseJob = { docId: string }
 
@@ -30,8 +31,9 @@ export async function registerKnowledgeWorkers(boss: PgBoss, batchSize = 1): Pro
   // 「解析队列不可用」黄条；间隔为失联阈值（90s）的 1/3，进程退出后心跳自然过期
   const { touchWorkerHeartbeat } = await import('./store.js')
   void touchWorkerHeartbeat().catch(() => {})
-  const hb = setInterval(() => void touchWorkerHeartbeat().catch(() => {}), 30_000)
-  hb.unref?.()
+  // worker 心跳：createTicker 自调度（registerKnowledgeWorkers 仅 worker 常驻进程调用）
+  const hb = createTicker(() => void touchWorkerHeartbeat().catch(() => {}), 30_000)
+  hb.start()
   await boss.work<KnowledgeParseJob>(
     Q_KNOWLEDGE_PARSE,
     { batchSize },

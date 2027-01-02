@@ -26,14 +26,18 @@ export default function WorkbenchChart({ run, result, highlightTime }: { run: Re
     return values.filter(v => Number.isFinite(v.price))
   }, [result, t])
   return <div className="wb-chart">
-    <div className="wb-chart-meta"><strong>{run.symbol}</strong><span>{interval} · {run.marketType === 'spot' ? t('research:chart.spot') : t('research:chart.perp')} · {t('research:chart.closed')}</span></div>
     <p className="wb-caption">{t('research:chart.frozenAt', { time: new Date(run.asOf).toLocaleString(), count: bars.length })}</p>
-    <div className="wb-chart-canvas">
-      {!loading && !error && bars.length > 0 && <BrooksChart bars={bars} analysis={analysis} display={DISPLAY} upColor={upColor} highlightTime={highlightTime} levels={levels} />}
-      {loading && <p className="wb-chart-state" role="status">{t('research:chart.reading')}</p>}
-      {error && <p className="wb-chart-state err-text" role="alert">{error}</p>}
-      {!loading && !error && bars.length === 0 && <p className="wb-chart-state">{t('research:chart.noBars')}</p>}
-    </div>
+    <BrooksChart bars={bars} analysis={analysis} display={DISPLAY} upColor={upColor} highlightTime={highlightTime} levels={levels}
+      frame={{
+        className: 'wb-chart-frame',
+        symbol: run.symbol,
+        interval: `${interval} · ${run.marketType === 'spot' ? t('research:chart.spot') : t('research:chart.perp')}`,
+        focusTitle: `${run.symbol} · ${interval} · ${run.marketType === 'spot' ? t('research:chart.spot') : t('research:chart.perp')} · ${t('research:chart.closed')}`,
+        focusSubtitle: t('research:chart.frozenAt', { time: new Date(run.asOf).toLocaleString(), count: bars.length }),
+        loading: loading ? t('research:chart.reading') : undefined,
+        error: error ? <span className="err-text">{error}</span> : undefined,
+        empty: !loading && !error && bars.length === 0 ? t('research:chart.noBars') : undefined,
+      }} />
     {fallbackReason && <p className="warn-line" role="alert">{t('research:chart.fallbackNote', { reason: fallbackReason })}</p>}
     <p className="wb-caption">{source === 'snapshot' ? t('research:chart.sourceSnapshot') : t('research:chart.sourceHistory')} · {run.snapshotId != null ? t('research:chart.snapshot', { id: run.snapshotId }) : t('research:chart.snapshotNone')}<br />{t('research:chart.rules', { v: run.ruleVersion ?? t('research:chart.unknown') })} · {t('research:chart.config', { v: run.configVersion ?? t('research:chart.unknown') })}<br />{t('research:chart.knowledge', { v: run.knowledgeVersion ?? t('research:chart.noKnowledge') })}</p>
     {highlightTime !== null && <p className="wb-caption">{t('research:chart.structureEvent', { time: new Date(highlightTime).toLocaleString() })}</p>}

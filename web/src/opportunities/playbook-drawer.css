@@ -1,0 +1,580 @@
+/* 交易手册抽屉（PlaybookDrawer）：只走 tokens.css 变量，不写死色值。
+   布局对齐 V1 原型：右侧 520px 抽屉 + 遮罩；分区小标题 + 标签行（值靠右，开启=涨色 / 固定=青色）。
+   向导三步（① 范围 → ② 风控 → ③ 确认）为已拍板交互，原型单页长滚动在此拆成三步。 */
+
+.pbd-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: var(--scrim);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.pbd {
+  width: min(520px, 100vw);
+  height: 100dvh;
+  background: var(--bg-1);
+  border-left: 1px solid var(--line-2);
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-float);
+  outline: none;
+}
+
+/* ---- 头部 ---- */
+.pbd-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5) var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.pbd-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pbd-sub {
+  margin: var(--sp-1) 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.pbd-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  padding: 0;
+}
+
+.pbd-close:hover {
+  color: var(--text);
+  background: var(--bg-2);
+}
+
+.pbd-close:focus-visible,
+.pbd-tab:focus-visible,
+.pbd-chip:focus-visible,
+.pbd-step:focus-visible,
+.pbd-input:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.pbd-titlebar { display: flex; align-items: center; gap: var(--sp-2); }
+.pbd-titlebar .pbd-ico { width: 18px; height: 18px; }
+.pbd-ico { color: var(--cyan); }
+
+/* ---- 向导步骤条 ---- */
+.pbd-steps {
+  display: flex;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-5) 0;
+}
+
+.pbd-step {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.pbd-step:disabled {
+  cursor: default;
+  color: var(--text-3);
+}
+
+.pbd-step.is-active {
+  border-color: color-mix(in srgb, var(--cyan) 55%, transparent);
+  color: var(--text);
+  background: var(--cyan-soft);
+}
+
+.pbd-step.is-done {
+  border-color: color-mix(in srgb, var(--cyan) 30%, transparent);
+  color: var(--cyan);
+}
+
+.pbd-stepnum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  border-radius: 999px;
+  border: 1px solid var(--line-3);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.pbd-step.is-active .pbd-stepnum {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: var(--on-accent);
+}
+
+.pbd-step.is-done .pbd-stepnum {
+  border-color: var(--cyan);
+}
+
+.pbd-stepnum .pbd-ico { width: 12px; height: 12px; color: inherit; }
+
+.pbd-steplabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pbd-stepdesc {
+  margin: var(--sp-3) 0 var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 2px solid var(--cyan);
+  background: var(--cyan-soft);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--text-1);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* ---- 手册切换：segmented tab（与机会页筛选同视觉） ---- */
+.pbd-tabs {
+  display: flex;
+  margin: var(--sp-4) var(--sp-5) 0;
+  padding: var(--sp-1);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  gap: var(--sp-1);
+}
+
+.pbd-tab {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-4);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: var(--sans);
+  color: var(--text-2);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.pbd-tab:hover { color: var(--text); }
+
+.pbd-tab[aria-selected='true'] {
+  background: var(--cyan);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+/* tab「未保存」徽标：未保存 = 还未开始监控（spec 保存状态可视化） */
+.pbd-flag {
+  flex: none;
+  padding: 0 var(--sp-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.pbd-tab[aria-selected='true'] .pbd-flag {
+  background: var(--on-accent);
+  color: var(--amber);
+}
+
+/* ---- 正文 ---- */
+.pbd-body {
+  flex: 1;
+  overflow: auto;
+  padding: var(--sp-2) var(--sp-5) var(--sp-5);
+}
+
+.pbd-loading {
+  color: var(--text-2);
+  font-size: 13px;
+  padding: var(--sp-4) 0;
+}
+
+.pbd-body .err-text {
+  color: var(--down);
+  font-size: 13px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--down);
+  border-radius: var(--radius-sm);
+  background: var(--down-soft);
+}
+
+.pbd-sect {
+  padding: var(--sp-4) 0 var(--sp-1);
+}
+
+.pbd-sect + .pbd-sect {
+  border-top: 1px solid var(--line);
+}
+
+.pbd-sect h3 {
+  margin: 0 0 var(--sp-3);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+section.pbd-summary {
+  border: 1px solid color-mix(in srgb, var(--cyan) 25%, transparent);
+  border-radius: var(--radius);
+  background: var(--cyan-soft);
+  padding: var(--sp-4);
+}
+
+.pbd-note {
+  margin: 0 0 var(--sp-3);
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.6;
+}
+
+.pbd-rows {
+  list-style: none;
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.pbd-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  font-size: 13px;
+  color: var(--text-1);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pbd-rows .pbd-row:last-child {
+  border-bottom: 0;
+}
+
+.pbd-row > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.pbd-row > span:last-child {
+  text-align: right;
+  flex: none;
+  max-width: 62%;
+}
+
+.pbd-mono {
+  font-family: var(--mono);
+  color: var(--text-1);
+  flex: none;
+  min-width: 32px;
+}
+
+/* 信号规则行：文案左对齐、允许换行（与原型「5m  H2 … → 10 分钟」一致） */
+.pbd-row > .pbd-rule {
+  flex: 1;
+  max-width: none;
+  text-align: left;
+  line-height: 1.6;
+}
+
+.pbd-value {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.pbd-value.is-on {
+  color: var(--up);
+}
+
+.pbd-value.is-fixed {
+  color: var(--cyan);
+}
+
+.pbd-value.is-muted {
+  color: var(--text-2);
+}
+
+/* ---- 表单 ---- */
+.pbd-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: var(--sp-1) 0 var(--sp-4);
+}
+
+.pbd-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.pbd-req {
+  color: var(--down);
+  margin-left: var(--sp-1);
+}
+
+.pbd-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--sp-3);
+  font-size: 14px;
+  font-family: var(--mono);
+  color: var(--text);
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+}
+
+.pbd-input::placeholder { color: var(--text-3); }
+
+.pbd-input:focus {
+  border-color: var(--cyan);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--cyan-soft);
+}
+
+.pbd-input.is-invalid {
+  border-color: var(--down);
+}
+
+.pbd-hint {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+.pbd-err {
+  font-size: 12px;
+  color: var(--down);
+}
+
+.pbd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  border-radius: var(--radius-sm);
+}
+
+.pbd-chip {
+  height: 32px;
+  padding: 0 var(--sp-4);
+  font-size: 13px;
+  font-family: var(--mono);
+  color: var(--text-2);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.pbd-chip:hover { border-color: var(--line-3); color: var(--text); }
+
+.pbd-chip.is-on {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  background: var(--cyan-soft);
+}
+
+.pbd-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+}
+
+.pbd-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 13px;
+  color: var(--text-1);
+  margin-bottom: var(--sp-3);
+  cursor: pointer;
+}
+
+.pbd-check input {
+  accent-color: var(--cyan);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+/* ---- 底部 ---- */
+.pbd-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-5);
+  border-top: 1px solid var(--line);
+  background: var(--bg-1);
+}
+
+.pbd-status {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.pbd-status p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+p.pbd-summary {
+  color: var(--down);
+}
+
+.pbd-notice {
+  color: var(--up);
+}
+
+/* 「另一本尚未保存」提示：琥珀色 + 行内「去保存」链接按钮 */
+.pbd-notice.is-hint {
+  color: var(--amber);
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.pbd-link {
+  flex: none;
+  padding: 0;
+  font-size: 12px;
+  font-family: var(--sans);
+  white-space: nowrap;
+  color: var(--amber);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--amber);
+  cursor: pointer;
+}
+
+.pbd-link:hover { color: var(--text); border-bottom-color: var(--text); }
+
+.pbd-actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex: none;
+}
+
+@media (max-width: 700px) {
+  .pbd-head,
+  .pbd-steps,
+  .pbd-tabs,
+  .pbd-body,
+  .pbd-foot {
+    padding-left: var(--sp-4);
+    padding-right: var(--sp-4);
+  }
+
+  .pbd-step { padding: var(--sp-2); }
+  .pbd-steplabel { display: none; }
+  .pbd-step { justify-content: center; }
+  .pbd-stepnum { flex: 0 0 auto; }
+
+  .pbd-grid2 {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .pbd-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pbd-actions {
+    justify-content: flex-end;
+  }
+
+  .pbd-actions .btn { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pbd .btn { transition: none; }
+}
+
+/* 查看手册原文弹层（管理端发布 · 只读；排版与用户端 MiniMarkdown 一致） */
+.pbd-doc {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  margin: auto;
+  width: min(760px, 94vw);
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-float);
+}
+
+.pbd-doc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.pbd-doc-head h2 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0;
+}
+
+.pbd-doc-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--sp-4) var(--sp-5);
+}
+
+.pbd-doc-foot {
+  border-top: 1px solid var(--line);
+  padding: var(--sp-3) var(--sp-5);
+  font-size: 12px;
+  color: var(--text-2);
+}

@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../../api'
 import type { KnowledgeDocument, KnowledgeStatusesResponse } from 'biance-vision-brooks'
+import { createTicker } from 'biance-vision-brooks'
 
 const TERMINAL = new Set(['indexed', 'published', 'failed'])
 const POLL_MS = 2_000
@@ -55,10 +56,11 @@ export function useDocPolling(
         /* 轮询失败静默待下轮（流程 2） */
       }
     }
-    const t = setInterval(() => void tick(), POLL_MS)
+    const ticker = createTicker(() => void tick(), POLL_MS)
+    ticker.start()
     return () => {
       alive = false
-      clearInterval(t)
+      ticker.stop()
     }
   }, [pendingKey])
 

@@ -54,7 +54,7 @@ assert.match(await page.locator('.wb-detail').innerText(),/第 12 页/);
 await page.screenshot({path:outputDir + '/authed-citation.png'});
 await page.getByRole('button',{name:'定位 二次进场 到 K 线'}).click();
 await page.locator('.wb-chart canvas').first().waitFor();
-assert(await page.locator('.wb-chart-canvas').evaluate(el => el.querySelector('.brooks-chart-wrap').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1));
+assert(await page.locator('.wb-chart-frame').evaluate(el => el.querySelector('.chart-frame-body').getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1));
 const resize = page.getByRole('separator', {name:'调整研究资料宽度'});
 await resize.focus();await page.keyboard.press('ArrowLeft');assert.equal(await resize.getAttribute('aria-valuenow'),'450');
 await page.keyboard.press('ArrowRight');

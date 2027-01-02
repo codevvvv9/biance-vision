@@ -12,6 +12,7 @@
 import crypto from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { getDb, isDbAvailable } from '../db.js'
+import { createTicker } from 'biance-vision-brooks'
 
 const LATENCY_BUCKETS = ['le100', 'le500', 'le1000', 'le2500', 'le10000', 'inf'] as const
 export type LatencyBucket = (typeof LATENCY_BUCKETS)[number]
@@ -25,7 +26,7 @@ export interface HttpCounter {
 const counters = new Map<string, HttpCounter>()
 let bootId = crypto.randomUUID()
 let seq = 0
-let snapshotTimer: NodeJS.Timeout | null = null
+let snapshotTicker: ReturnType<typeof createTicker> | null = null
 
 function bucketOf(ms: number): LatencyBucket {
   if (ms <= 100) return 'le100'
@@ -80,11 +81,11 @@ export async function snapshotMetrics(service: string, instanceId: string): Prom
 
 /** 组合根启动周期快照（幂等；service=入口名） */
 export function startMetricSnapshot(service: string, instanceId: string): void {
-  if (snapshotTimer !== null) return
-  snapshotTimer = setInterval(() => {
+  if (snapshotTicker !== null) return
+  snapshotTicker = createTicker(() => {
     void snapshotMetrics(service, instanceId).catch(() => { counters.clear() })
   }, 60_000)
-  snapshotTimer.unref()
+  snapshotTicker.start()
 }
 
 /** 计数清零（测试） */

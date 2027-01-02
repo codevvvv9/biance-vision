@@ -173,5 +173,8 @@
 .structure-alert-evidence { display: flex; flex-wrap: wrap; gap: 16px; }
 .structure-alert-evidence dt { font-size: .85em; }
 .structure-alert-evidence dd { margin: 4px 0 0; }
-.structure-alert-chart { min-width: 0; }
+.structure-alert-chart { min-width: 0; --chart-body-h: 580px; margin-top: var(--sp-4); }
+@media (max-width: 900px) {
+  .structure-alert-chart { --chart-body-h: 420px; }
+}
 .structure-alert-error { color: var(--down); }

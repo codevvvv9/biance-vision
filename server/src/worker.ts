@@ -21,6 +21,7 @@ import { registerResearchWorkers } from './research/runs/jobs.js'
 import { registerAdminWorkers } from './admin/jobs.js'
 import { writeWorkerHeartbeat } from './observability/workerHeartbeat.js'
 import { startStructureAlertWorker } from './structureAlerts/worker.js'
+import { startOpportunityWorker } from './opportunities/worker.js'
 
 type IngestJob = SeriesKey
 type BackfillJob = SeriesKey & { fromOpenTime: number; toOpenTime: number }
@@ -280,12 +281,21 @@ const stopStructureAlerts = startStructureAlertWorker(handleIngest, async (serie
   })
 })
 await initialBackfill()
+// 机会 worker：与结构预警并列，共用同一 ingest/补洞管道；退出时优雅等在跑的一轮
+const stopOpportunities = startOpportunityWorker({
+  ingest: handleIngest,
+  repair: async (series, fromOpenTime, toOpenTime) => {
+    await boss.send(Q_BACKFILL, { ...series, fromOpenTime, toOpenTime }, {
+      singletonKey: `opportunity-gap:${seriesKeyText(series)}:${fromOpenTime}`, singletonSeconds: 60,
+    })
+  },
+})
 log.ok('worker', '行情 worker 已就绪', kv({ pid: process.pid, 调度: 'fast=* * * * * / slow=11 * * * * / stock=*/5 * * * *', 对象存储: currentBlobStoreKind() }))
 
 const shutdown = (signal: string): void => {
   log.info('worker', `收到 ${signal}，正在停止`)
   stopStructureAlerts()
-  void stopQueue().finally(() => process.exit(0))
+  void stopOpportunities().finally(() => stopQueue().finally(() => process.exit(0)))
 }
 process.on('SIGINT', () => shutdown('SIGINT'))
 process.on('SIGTERM', () => shutdown('SIGTERM'))

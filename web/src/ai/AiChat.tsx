@@ -16,6 +16,7 @@ import { PositionConfirmCard } from '../research/PositionConfirmCard'
 import { RunBubble } from '../research/RunBubble'
 import MiniMarkdown from '../components/MiniMarkdown'
 import { MessageTranslate } from '../research/MessageTranslate'
+import { IconClock, IconClose, IconPen, IconRobot } from '../components/Icons'
 
 interface Props {
   onClose: () => void
@@ -146,7 +147,7 @@ export default function AiChat({ onClose }: Props): JSX.Element {
     >
       <div className="ai-chat-head" onClick={minimized ? () => setMinimized(false) : undefined}>
         <span className="ai-chat-title">
-          <span className="ai-avatar" aria-hidden="true">🤖</span>
+          <span className="ai-avatar" aria-hidden="true"><IconRobot /></span>
           {t('ai:chat.title')}{status.model ? <em>{status.model}</em> : null}
         </span>
         <span className="ai-chat-tools">
@@ -185,7 +186,7 @@ export default function AiChat({ onClose }: Props): JSX.Element {
                 }}
                 disabled={conv.busy}
               >
-                {t('ai:chat.newChat')}
+                <IconPen />{t('ai:chat.newChat')}
               </button>
             </>
           )}
@@ -197,14 +198,14 @@ export default function AiChat({ onClose }: Props): JSX.Element {
               onClose()
             }}
           >
-            ✕
+            <IconClose />
           </button>
         </span>
       </div>
 
       {panel === 'history' && (
         <div className="ai-pop">
-          <p className="ai-pop-title">{t('ai:chat.historyPopTitle')}</p>
+          <p className="ai-pop-title"><IconClock />{t('ai:chat.historyPopTitle')}</p>
           {conv.conversations.length === 0 ? (
             <p className="ai-pop-empty">{t('ai:chat.historyEmpty')}</p>
           ) : (

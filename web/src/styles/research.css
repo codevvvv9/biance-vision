@@ -93,20 +93,20 @@
   display: block;
   color: var(--amber);
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* 顶栏内联陈旧标识（与 .stale-tag 同色，inline 变体） */
 .stale-tag-inline {
   color: var(--amber);
   font-style: normal;
-  font-size: 11px;
+  font-size: 12px;
   margin-left: 4px;
 }
 
 /* 顶栏 SSE 连接状态徽章 */
 .conn-badge {
-  font-size: 11px;
+  font-size: 12px;
   padding: 1px 8px;
   border-radius: 4px;
   border: 1px solid var(--line-2);
@@ -156,7 +156,7 @@
 /* 1w 研究模式徽章（与 .stale-tag 同款视觉：琥珀色警示，inline 徽章变体） */
 .mode-tag {
   color: var(--amber);
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   border: 1px solid var(--amber);
   border-radius: 4px;
@@ -170,7 +170,7 @@
 
 .fee-legs-note {
   font-weight: normal;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* 会话内持仓确认卡（替代 window.confirm；键盘可达） */
@@ -216,14 +216,14 @@
 
 .confirm-card-state {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* 左栏报价行「确认结算」展开组（li 选择器用于压过 .left-list li.sel button 的选中态） */
 .left-list li .quote-confirm-toggle {
   width: auto;
   margin: 2px 8px 4px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--cyan);
   background: transparent;
   border: 1px dashed var(--line-2);
@@ -242,7 +242,7 @@
   background: var(--bg-2);
   color: var(--text-2);
   padding: 2px 8px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .left-list li .quote-confirm-row button:hover {
@@ -251,7 +251,7 @@
 }
 
 .run-status {
-  font-size: 11px;
+  font-size: 12px;
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--bg-3);
@@ -261,25 +261,9 @@
 .run-status.st-failed { color: var(--down); }
 .run-status.st-cancelled { color: var(--text-3); }
 
-.research-chart {
-  background: var(--bg-1);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 8px 10px;
-}
-
-.research-chart-head {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-  font-size: 12px;
-  color: var(--text-2);
-  padding-bottom: 4px;
-}
-
 .snapshot-line {
   padding: 6px 10px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .warn-line {
@@ -315,12 +299,12 @@
 }
 
 .field-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-2);
 }
 
 .field-hint {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-3);
   font-style: normal;
 }
@@ -362,7 +346,7 @@
 .decision-badge.d-conditional_entry { color: var(--cyan); }
 
 .quality {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
 }
 
@@ -412,7 +396,7 @@
 
 .claim-list li em {
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 5px;
   border-radius: 3px;
   margin-right: 6px;
@@ -467,7 +451,7 @@
   padding: 2px 8px;
   margin-right: 4px;
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .mini-table td.actions button.btn-primary {
@@ -480,7 +464,7 @@
 }
 
 .liq-note {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
 }
 
@@ -522,7 +506,7 @@
 }
 
 .stance {
-  font-size: 10px;
+  font-size: 12px;
   padding: 1px 6px;
   border-radius: 3px;
 }
@@ -533,7 +517,7 @@
 .evidence-text {
   margin: 4px 0 0;
   white-space: pre-wrap;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-2);
   background: var(--bg-2);
   border-radius: 6px;
@@ -542,8 +526,8 @@
   overflow: auto;
 }
 
-.match-ok { color: var(--up); font-size: 11px; margin-left: 4px; }
-.match-no { color: var(--down); font-size: 11px; margin-left: 4px; }
+.match-ok { color: var(--up); font-size: 12px; margin-left: 4px; }
+.match-no { color: var(--down); font-size: 12px; margin-left: 4px; }
 
 .research-mobile-tabs {
   display: none;
@@ -636,7 +620,7 @@
   background: transparent;
   border: none;
   color: var(--cyan);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   padding: 0;
 }
@@ -660,7 +644,7 @@
 .claim-list .cite-wrap { margin-left: 4px; position: relative; }
 .cite-mark {
   border: 1px solid var(--line-2); background: transparent; color: var(--text-2);
-  border-radius: 4px; padding: 0 4px; margin: 0 1px; font-size: 11px; cursor: pointer; line-height: 1.4;
+  border-radius: 4px; padding: 0 4px; margin: 0 1px; font-size: 12px; cursor: pointer; line-height: 1.4;
 }
 .cite-mark.c-support { color: var(--up); border-color: color-mix(in srgb, var(--up) 45%, transparent); }
 .cite-mark.c-counter { color: var(--down); border-color: color-mix(in srgb, var(--down) 45%, transparent); }
@@ -699,18 +683,13 @@
 }
 
 /* 中栏图表容器：BrooksChart（klinecharts）撑满固定高度 */
-.research-chart-body {
-  position: relative;
-  height: 480px;
-}
-
-.research-chart-body .brooks-chart-wrap {
-  height: 100%;
+.research-chart-frame {
+  --chart-body-h: 480px;
 }
 
 @media (max-width: 759px) {
-  .research-chart-body {
-    height: 360px;
+  .research-chart-frame {
+    --chart-body-h: 360px;
   }
 }
 
@@ -820,7 +799,7 @@
 
 /* P1-1 任务场景徽章（运行气泡头部） */
 .scene-badge {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--cyan);
   border: 1px solid var(--cyan);
   border-radius: 4px;
@@ -843,7 +822,7 @@
   font-size: 12px; color: var(--muted); margin-bottom: 4px;
 }
 .synthesis-head > span:first-child { color: var(--cyan); font-weight: 600; }
-.synthesis-src { font-size: 11px; }
+.synthesis-src { font-size: 12px; }
 .synthesis-md p { margin: 0 0 6px; }
 .synthesis-md p:last-child { margin-bottom: 0; }
 
@@ -867,7 +846,7 @@
 /* P1-8 免责行（服务端下发文案，结果卡末尾） */
 .disclaimer-line {
   margin: 10px 0 0;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -884,7 +863,7 @@
 .context-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .context-obj { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctx-badge {
-  font-size: 11px; border-radius: 4px; padding: 0 5px; border: 1px solid;
+  font-size: 12px; border-radius: 4px; padding: 0 5px; border: 1px solid;
   white-space: nowrap;
 }
 .ctx-fresh { color: var(--up); border-color: var(--up); }
@@ -900,11 +879,11 @@
   margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line-2);
 }
 .context-profile label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-.context-profile-note { flex-basis: 100%; margin: 0; font-size: 11px; color: var(--muted); line-height: 1.5; }
+.context-profile-note { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
 
 /* ---- W2 流程 7：证据引用 → 只读原文预览（用户侧） ---- */
 .cite-source-btn {
-  margin-top: 6px; font-size: 11.5px; padding: 3px 10px; border: 1px solid var(--line-2); border-radius: 6px;
+  margin-top: 6px; font-size: 12px; padding: 3px 10px; border: 1px solid var(--line-2); border-radius: 6px;
   background: transparent; color: var(--cyan); cursor: pointer;
 }
 .cite-source-btn:hover { border-color: color-mix(in srgb, var(--cyan) 45%, transparent); }
@@ -937,7 +916,7 @@
 .cite-badge-item { display: flex; flex-direction: column; gap: 4px; }
 .cite-badge {
   border: 1px solid var(--line-2); background: transparent; color: var(--cyan);
-  border-radius: 5px; padding: 2px 8px; font-size: 11px; cursor: pointer; max-width: 280px;
+  border-radius: 5px; padding: 2px 8px; font-size: 12px; cursor: pointer; max-width: 280px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .cite-badge:hover { border-color: color-mix(in srgb, var(--cyan) 45%, transparent); background: rgba(0, 229, 255, 0.06); }
@@ -946,7 +925,7 @@
   padding: 8px 10px; max-width: min(440px, 80vw);
 }
 .cite-badge-snippet { margin: 0 0 6px; font-size: 12px; color: var(--text-2); line-height: 1.55; word-break: break-all; }
-.cite-badge-popover a { font-size: 11.5px; color: var(--cyan); }
+.cite-badge-popover a { font-size: 12px; color: var(--cyan); }
 
 .chat-input-row input { min-width: 0; }
 

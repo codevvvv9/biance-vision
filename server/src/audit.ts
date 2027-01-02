@@ -27,6 +27,11 @@ export type AuditAction =
   | 'chat_policy_update'
   | 'chat_cutoff'
   | 'queue_purge'
+  | 'playbook_create'
+  | 'playbook_publish'
+  | 'playbook_rollback'
+  | 'playbook_archive'
+  | 'playbook_restore'
 
 /** 会话内单次操作 */
 export interface AuditEntry {

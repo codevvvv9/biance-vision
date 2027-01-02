@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import MiniMarkdown from '../components/MiniMarkdown'
+import { IconClose } from '../components/Icons'
 
 export interface SourcePreviewTarget {
   evidenceId: string
@@ -87,7 +88,7 @@ export default function SourcePreviewModal({ target, onClose }: { target: Source
           {target.pageNo !== null && !target.docUpdated && (
             <span className="src-preview-page">{t('research:result.pageNoTitle', { page: target.pageNo })}</span>
           )}
-          <button className="icon-btn" onClick={onClose} aria-label={t('common:toast.close')}>✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label={t('common:toast.close')}><IconClose /></button>
         </div>
         {target.docUpdated && <div className="src-preview-warn" role="status">{t('research:result.sourceUpdated')}</div>}
         <div className="src-preview-body">

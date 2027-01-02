@@ -44,6 +44,7 @@
   "calibration_rejected": "校準被拒絕",
   "idempotency_conflict": "冪等鍵已用於不同內容的請求，請重新整理後重試",
   "idempotency_in_progress": "相同請求正在處理中，請稍後查詢結果",
+  "opportunity_invalid_transition": "機會當前狀態不允許這個操作",
   "_status": {
     "400": "請求引數錯誤",
     "401": "請先登入",

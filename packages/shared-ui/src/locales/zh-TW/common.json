@@ -6,7 +6,11 @@
     "overview": "大盤總覽",
     "alerts": "預警中心",
     "priceAction": "價格行為",
-    "research": "研究終端"
+    "research": "研究終端",
+    "structureAlerts": "結構預警",
+    "eventContracts": "事件合約",
+    "opportunities": "交易機會",
+    "website": "官網"
   },
   "status": {
     "connected": "即時連線",
@@ -17,9 +21,9 @@
     "notifyOn": "系統通知已開啟",
     "notifyEnable": "開啟系統通知",
     "notifyBlocked": "通知未授權，請檢查通知設定",
-    "notifyUnsupported": "目前環境不支援系統通知",
-    "notifyBusy": "正在請求通知權限…",
-    "notifyBrowserGuide": "請在瀏覽器設定中找到本網站，將通知權限改為允許後重試。",
+    "notifyUnsupported": "當前環境不支援系統通知",
+    "notifyBusy": "正在請求通知許可權…",
+    "notifyBrowserGuide": "請在瀏覽器設定中找到本網站，將通知許可權改為允許後重試。",
     "soundOn": "提示音：開",
     "soundOff": "提示音：關",
     "roleSuper": "超級管理員",
@@ -53,6 +57,18 @@
   "fullscreen": {
     "enter": "全屏顯示",
     "exit": "退出全屏（Esc）"
+  },
+  "chart": {
+    "expand": "放大 K 線",
+    "exit": "退出放大",
+    "browserFullscreen": "瀏覽器全螢幕（隱藏網址列）",
+    "focusLabel": "K 線放大",
+    "hint": "滾輪縮放 · 拖曳平移 ·",
+    "hintEsc": "退出放大",
+    "alwaysIn": "Always In {{dir}} · 第 {{n}} 根起",
+    "bull": "多頭",
+    "bear": "空頭",
+    "signalBar": "訊號棒"
   },
   "toast": {
     "close": "關閉"

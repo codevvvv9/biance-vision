@@ -70,11 +70,12 @@ export default defineConfig({
       '/ws': {
         target: `ws://127.0.0.1:${apiPort}`,
         ws: true,
-        configure: (proxy) => {
-          proxy.on('proxyReqWs', (proxyReq, req) => {
-            if (typeof req.headers.origin === 'string') proxyReq.setHeader('origin', `http://127.0.0.1:${apiPort}`)
-          })
-        },
+        changeOrigin: true,
+        // WS 握手的来源守卫（security/origin.ts）按 origin==Host 判同源：
+        // changeOrigin 改写 Host 后必须同步覆写 origin。proxyReqWs 事件的
+        // setHeader 对 upgrade 实测不生效（server 日志见跨源被拒原样 origin），
+        // 改用静态 headers 在转发前覆写。
+        headers: { origin: `http://127.0.0.1:${apiPort}` },
       },
     },
   },

@@ -103,13 +103,13 @@
     }
   },
   "structure": {
-    "navigation": "預警類型",
+    "navigation": "預警型別",
     "priceTab": "價格預警",
     "title": "結構預警",
-    "newRule": "新增結構規則",
+    "newRule": "新建結構規則",
     "editRule": "編輯結構規則",
     "rules": "規則列表",
-    "history": "命中紀錄",
+    "history": "命中歷史",
     "notifications": "通知設定",
     "logic": "同組勾選任一項即可命中，已勾選的組須在同一根 K 線收盤時同時滿足。",
     "scaleSummary": "{{scale}}尺度",
@@ -127,29 +127,29 @@
     "saveRule": "儲存規則",
     "cancel": "取消",
     "loading": "載入中…",
-    "emptyRules": "尚無結構預警規則。",
-    "emptyHistory": "尚無預警紀錄。",
-    "allSymbols": "查看所有交易對",
+    "emptyRules": "還沒有結構預警規則。",
+    "emptyHistory": "暫無預警記錄。",
+    "allSymbols": "檢視全部交易對",
     "edit": "編輯",
     "enable": "啟用",
     "disable": "暫停",
     "confirmDelete": "刪除規則「{{rule}}」？",
     "removed": "規則已刪除。",
     "saved": "規則已儲存。",
-    "viewChart": "查看 K 線",
+    "viewChart": "檢視 K 線",
     "back": "返回預警中心",
     "more": "載入更多",
     "detail": "命中詳情",
     "confirmedAt": "收盤確認時間",
     "closePrice": "收盤價",
     "version": "引擎版本",
-    "eventError": "無法查看這筆預警。",
-    "chartError": "無法載入確認 K 線，可查看上方儲存的命中詳情。",
+    "eventError": "無法檢視這條預警。",
+    "chartError": "無法載入確認 K 線，可檢視上方儲存的命中詳情。",
     "directions": "Always In {{alwaysIn}} · {{structure}}結構",
     "sound": "預警提示音",
     "testLocal": "測試裝置通知",
     "localTestMessage": "裝置通知測試。",
-    "webhookHelp": "DuckStrat 關閉後可透過 Server 醬 Turbo、企業微信或飛書接收提醒。",
+    "webhookHelp": "DuckStrat 關閉後可通過 Server 醬 Turbo、企業微信或飛書接收提醒。",
     "webhookSaved": "Webhook 已儲存，請傳送測試訊息確認。",
     "webhookRemoved": "Webhook 已移除。",
     "saveWebhook": "儲存 Webhook",
@@ -201,7 +201,7 @@
       "trendline": "趨勢線"
     },
     "signalTip": {
-      "h2": "多頭趨勢回調後的第二次進場嘗試：上破前一根高點時確認",
+      "h2": "多頭趨勢回撥後的第二次進場嘗試：上破前一根高點時確認",
       "l2": "空頭趨勢反彈後的第二次進場嘗試：下破前一根低點時確認",
       "ii_breakout_up": "連續兩根內包線之後，收盤價向上突破形態高點",
       "ii_breakout_down": "連續兩根內包線之後，收盤價向下突破形態低點",
@@ -213,16 +213,16 @@
       "tlb_down": "多頭趨勢線被收盤價向下穿越。只是警戒：約半數情況下趨勢會恢復"
     },
     "period": {
-      "waiting_close": "等待收盤資料",
-      "waiting_gap": "等待補齊缺口",
+      "waiting_close": "待收盤資料",
+      "waiting_gap": "待補洞",
       "insufficient_data": "K 線不足",
       "monitoring": "監控中",
       "disabled": "已暫停"
     },
     "delivery": {
-      "unconfigured": "未設定 Webhook",
+      "unconfigured": "未配置 Webhook",
       "pending": "Webhook 待投遞",
-      "sent": "Webhook 平台已接收",
+      "sent": "Webhook 平臺已接收",
       "failed": "Webhook 投遞失敗",
       "cancelled": "Webhook 已取消"
     },
@@ -232,18 +232,18 @@
       "feishu": "飛書"
     },
     "setting": {
-      "unconfigured": "未設定",
+      "unconfigured": "未配置",
       "untested": "等待測試",
       "connected": "測試已接收",
       "failed": "測試失敗",
-      "unavailable": "目前無法設定 Webhook"
+      "unavailable": "當前無法配置 Webhook"
     },
     "error": {
-      "requestFailed": "載入或儲存失敗，請再試一次。",
+      "requestFailed": "載入或儲存失敗，請重試。",
       "structure_alert_invalid": "請選擇至少一個週期，再勾選至少一個方向、結構或研究訊號。",
-      "structure_series_unavailable": "此交易對的所選週期尚無採集資料。",
-      "structure_webhook_invalid": "請填寫 Server 醬 Turbo、企業微信或飛書的 Webhook 網址。",
-      "structure_webhook_unavailable": "目前無法設定 Webhook。",
+      "structure_series_unavailable": "此交易對的所選週期暫無採集資料。",
+      "structure_webhook_invalid": "請填寫 Server 醬 Turbo、企業微信或飛書的 Webhook 地址。",
+      "structure_webhook_unavailable": "當前無法配置 Webhook。",
       "structure_webhook_test_unavailable": "請先儲存 Webhook，兩次測試至少間隔十秒。",
       "structure_alert_not_found": "找不到此規則。"
     }

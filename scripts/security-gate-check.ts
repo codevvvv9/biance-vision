@@ -452,7 +452,12 @@ function wiringChecks(): void {
   check('W15 SSE 准入在 writeHead 之前（超额 429 先于流建立）',
     sse.indexOf('acquireSse(') < sse.indexOf("reply.raw.writeHead(200", sse.indexOf('events')) && sse.includes('retry-after'), true)
   check('W16 SSE 释放与 acquire 成对（cleanup 内 releaseSse）', sse.includes('releaseSse(ticket)') && sse.includes('let cleaned = false'), true)
-  check('W17 SSE 串行轮询（polling 守卫防 async interval 重叠）', sse.includes('if (polling) return') && sse.includes('polling = false'), true)
+  // 2026-12-28 起全仓禁 setInterval：SSE 轮询改为 createTicker（跑完一轮才排下一次，天然串行）。
+  // 断言当前机制：轮询经 createTicker、cleanup 停表、createTicker 先 await 再排下一次、SSE 里无 setInterval
+  const ticker = read('../shared/src/timer.ts')
+  check('W17 SSE 串行轮询（createTicker 跑完一轮才排下一次，cleanup 停表，无 setInterval）',
+    sse.includes('createTicker(async () => {') && sse.includes('poll.stop()') &&
+    ticker.includes('finally { schedule(); }') && !sse.includes(['set', 'Interval('].join('')), true)
   check('W18 SSE 每轮复查存活会话（不再复用初始 SessionRecord）', sse.includes('findLiveSession(readSessionToken(req.headers.cookie)'), true)
   // P1-4：HTTP 配额（shadow）+ WS 加固 + 输入边界
   check('W19 两入口注册 registerHttpQuotaGuard（读/写/上传/管理写路由组）',
@@ -482,9 +487,10 @@ function wsChecks(): void {
   check('W24 守卫协议感知（经 req.protocol 还原公网 scheme，不写死 80/443 于 Host 侧）',
     !guard.includes("?? '80'") && !originModule.includes("rawPort ?? '80'") && originModule.includes('req.protocol'), true)
   const viteConfig = read('../web/vite.config.ts')
-  check('W25 开发代理 Origin 归一（/api 与 /ws 均重写已存在 Origin 为上游 hop，本地浏览器链路同源）',
-    viteConfig.includes("proxyReq") && viteConfig.includes("proxyReqWs") &&
-    viteConfig.split("proxyReq.setHeader('origin'").length - 1 === 2, true)
+  // /ws 的 proxyReqWs setHeader 对 upgrade 实测不生效（12749e5），改为静态 headers 在转发前覆写 origin
+  check('W25 开发代理 Origin 归一（/api proxyReq 重写 + /ws 静态 headers 覆写，本地浏览器链路同源）',
+    viteConfig.split("proxyReq.setHeader('origin'").length - 1 === 1 &&
+    /'\/ws':\s*\{[\s\S]*?headers:\s*\{\s*origin:/.test(viteConfig), true)
 }
 
 // ---- main ----

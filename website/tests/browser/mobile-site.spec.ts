@@ -97,6 +97,9 @@ test('public navigation, article anchors and not-found pages remain usable at 20
   await page.getByRole('button', { name: 'Toggle navigation', exact: true }).click()
   const navigation = page.getByRole('navigation', { name: 'Main navigation', exact: true })
   await expect(navigation.getByRole('link', { name: 'Log in', exact: true })).toBeVisible()
+  // T17 导航精简：主导航只留使用指南；登录链接落地终端 /opportunities（ui=dev 深链）
+  await expect(navigation.locator('.nav-links a')).toHaveCount(1)
+  await expect(navigation.getByRole('link', { name: 'Log in', exact: true })).toHaveAttribute('href', /returnTo=%2Fopportunities/)
   await page.keyboard.press('Escape')
   await expect(navigation).toBeHidden()
   await expect(page.getByRole('button', { name: 'Toggle navigation', exact: true })).toBeFocused()

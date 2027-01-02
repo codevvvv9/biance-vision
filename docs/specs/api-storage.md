@@ -180,3 +180,11 @@ worker 以连续的 30 至 500 根已收盘 K 线评估，研究信号只采用�
 研究信号选项共 16 个，分常用（楔顶、楔底、双顶、双底、MTR、冲刺）与进阶（H2、L2、ii 向上/向下突破、区间向上/向下突破、外包多头/空头反转、上破空头趋势线、下破多头趋势线）两组，映射到引擎信号种类见 `STRUCTURE_SIGNAL_KINDS`。它们同属一组命中条件：任一被勾选的信号在该根 K 线收盘确认即命中，常用与进阶之间没有优先级。引擎的 `TLB_BULL` 是空头趋势线被收盘上穿，对应选项 `tlb_up`。服务端保存时按契约顺序去重（常用在前），条件比较与顺序无关；证据里的 `matchedSignals` 可能是全部引擎信号种类，推送与界面按 `StructureAlertSignalKind` 映射名称，映射表由类型保证覆盖每个可预警信号。
 
 管理端 `GET /api/admin/observability/overview` 的 `structureAlerts` 汇总最近 24 小时命中及平均/最大收盘延迟、启用规则的四类周期状态、最旧评估时间，以及 Webhook 待投递/失败数、最旧待投递时间和最大尝试次数；数据库不可用时该字段缺省，前端显示明确降级而非伪造零值。专项命令为 `pnpm structure:check`（纯回放）、`pnpm structure:db-check`（独立 PG）和 `pnpm structure:ui-check`（自启动隔离 Vite 的 Chromium 回归）。
+
+## 交易机会（2026-12-28，implemented）
+
+两本内置手册（`event-contract` / `perpetual`）注册在 `shared/src/opportunity/playbooks.ts`；评估管线 `shared/src/opportunity/`（facts / vetoes / alignment / mapping / plan / gate / qualify）为纯函数，`breakevenWinRate` 单一来源在此，`research/event/calc.ts` 反向引用。契约在 `shared/src/contract/opportunities.ts`（`.strict()` zod：`OpportunitySchema`、`QualifyReportSchema`、`PlaybookSettingsSchema`、action 输入）。
+
+表（迁移 `0040_opportunities.sql`）：`opportunity_settings`（每用户每手册一行，`settings_key` 规范化哈希变化即重置评估基线并清 `opportunity_periods`）、`opportunity_periods`（每序列评估游标与增量状态，含 R 提醒游标）、`opportunities`（`UNIQUE (owner_id, playbook_id, market_type, symbol, interval, open_time, kind)`）、`opportunity_actions`、`opportunity_deliveries`；`event_quotes` 增可空 `opportunity_id`。授权：`biance_user` 对五表 SELECT/INSERT/UPDATE（无 DELETE），`db:grants-check` 钉住。
+
+端点（user-api，前缀 `/api/opportunities`，门禁 `featureAccess('opportunities')`）：`GET /playbooks`、`GET|PUT /playbooks/:id/settings`、`POST /playbooks/:id/reset`、`GET /`（status/playbook/symbol/since/limit，响应含 `meta.discipline` 与 `meta.monitor`）、`GET /ladder`、`GET /:id`、`POST /:id/actions`（状态机，非法转移 409 `opportunity_invalid_transition`）、`POST /:id/quote`（关联事件报价）。实时：worker 同事务写投递行并 `pg_notify('opportunity_event', id)` → user-api `pgListen` → `/ws` `{type:'opportunity', opportunity}` 按 owner 过滤；断线用 `since` 补拉。管理端概览新增 `opportunities` 块。专项检查：`opportunities:check`（纯函数回放 16 断言）、`opportunities:db-check`（隔离库+真实路由+fake clock worker 链路）、`opportunities:ui-check`（浏览器 24 断言）。

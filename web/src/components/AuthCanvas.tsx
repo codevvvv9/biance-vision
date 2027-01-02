@@ -216,8 +216,10 @@ export default function AuthCanvas(): JSX.Element {
     }
 
     const onResize = (): void => {
-      w = window.innerWidth
-      h = window.innerHeight
+      // 双栏登录页时铺满所在品牌面板（.auth-brand-pane），全屏页回退视口尺寸
+      const host = canvas.parentElement?.clientWidth ? canvas.parentElement : null
+      w = host?.clientWidth ?? window.innerWidth
+      h = host?.clientHeight ?? window.innerHeight
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       canvas.width = Math.round(w * dpr)
       canvas.height = Math.round(h * dpr)
@@ -229,6 +231,11 @@ export default function AuthCanvas(): JSX.Element {
     }
     onResize()
     window.addEventListener('resize', onResize)
+    // 面板尺寸随布局变化（如断点切换双栏/单列）时也重算一次
+    if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+      const ro = new ResizeObserver(() => onResize())
+      ro.observe(canvas.parentElement)
+    }
 
     if (!reduced) {
       let last = performance.now()

@@ -9,6 +9,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { and, eq } from 'drizzle-orm'
 import { ResearchRunCreateSchema, TraderProfilePatchSchema } from 'biance-vision-brooks'
+import { createTicker } from 'biance-vision-brooks'
 import { getDb } from '../../db.js'
 import { eventQuotes, knowledgeDocuments, portfolioPositions, structureEvents } from '../../models.js'
 import { kv, log } from '../../logger.js'
@@ -558,13 +559,10 @@ export function registerResearchRunRoutes(app: FastifyInstance, deps: RunRouteDe
     })
     // 跨进程（独立 worker）：轮询除终态外持续读取新增事件（run_events），
     // 实时进度与重连重放共用同一持久化序列，序号连续不重发。
-    // P1-1：串行调度（上一轮未完成不叠加——慢查询下防 async interval 重叠）+
+    // P1-1：串行调度（createTicker 跑完一轮才排下一次，慢查询下不会重叠——等价旧守卫）+
     // 每轮复查存活会话（登出/停用/吊销最迟 ~1.5s 停流，不只依赖初始握手）；
     // 会话/数据查询失败（保护存储不可用）不继续发送旧缓存，直接关闭
-    let polling = false
-    const poll = setInterval(async () => {
-      if (polling) return
-      polling = true
+    const poll = createTicker(async () => {
       try {
         const live = await findLiveSession(readSessionToken(req.headers.cookie), 'user')
         if (!live) {
@@ -590,15 +588,14 @@ export function registerResearchRunRoutes(app: FastifyInstance, deps: RunRouteDe
         // 查询失败（存储不可用）：不继续发送旧缓存——关闭本流，客户端按游标重连
         cleanup()
         reply.raw.end()
-      } finally {
-        polling = false
       }
     }, 1500)
+    poll.start()
     let cleaned = false
     function cleanup(): void {
       if (cleaned) return
       cleaned = true
-      clearInterval(poll)
+      poll.stop()
       unsubscribe()
       releaseSse(ticket) // P1-1：配额释放幂等（与 acquire 成对）
     }

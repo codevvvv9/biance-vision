@@ -37,7 +37,7 @@ export function contactConfig() {
 }
 
 export function loginUrl(locale: Locale): string {
-  const query = new URLSearchParams({ ui: 'dev', returnTo: '/research?ui=dev', lang: localeMeta[locale].terminalLang }).toString()
+  const query = new URLSearchParams({ ui: 'dev', returnTo: '/opportunities', lang: localeMeta[locale].terminalLang }).toString()
   // Production serves /login from the app behind Caddy path routing. A local website preview has no such routing (404), so dev points straight at the local app container — override with NEXT_PUBLIC_WEBSITE_LOGIN_ORIGIN, or set it to 'relative' to keep the same-origin path.
   const override = process.env.NEXT_PUBLIC_WEBSITE_LOGIN_ORIGIN
   const origin = override !== undefined

@@ -10,8 +10,6 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api'
 import { useAi } from '../ai/AiContext'
 import { useMarket } from '../market/MarketContext'
-import { useFullscreen } from '../hooks/useFullscreen'
-import FullscreenButton from '../components/FullscreenButton'
 import { fmtDateTime, lsGet, lsSet } from '../utils'
 import BrooksChart from '../brooks/BrooksChart'
 import { BrooksSignalButton, BrooksTerm } from '../brooks/terms'
@@ -22,6 +20,7 @@ import { analyzeBrooks, CHART_INTERVALS, INTERVAL_MS, SYMBOL_RE, STOCK_INTERVALS
 import type { BrooksDisplay, BrooksSignal } from 'biance-vision-brooks'
 import { Combobox } from '../research/Combobox'
 import type { KlineBar } from '../types'
+import { IconRobot } from '../components/Icons'
 
 /** 周期按钮组：清单单一数据源（shared CHART_INTERVALS），加周期不再改本页 */
 const INTERVALS: { v: string; t: string }[] = CHART_INTERVALS.map((v) => ({ v, t: `brooks:interval.${v}` }))
@@ -87,7 +86,6 @@ export default function BrooksPage(): JSX.Element {
   const [showHelp, setShowHelp] = useState(false)
   const [display, setDisplay] = useState<BrooksDisplay>(() => lsGet('brooks.display', DEFAULT_DISPLAY))
   const chartRef = useRef<BrooksChartHandle | null>(null)
-  const fs = useFullscreen<HTMLElement>()
 
   // 文案（label/reason/summary 等）由 shared 引擎按 locale 产出，语言切换时连同重算
   const analysis = useMemo(
@@ -288,55 +286,64 @@ export default function BrooksPage(): JSX.Element {
       </section>
 
       <div className="brooks-grid">
-        <section className="panel chart-panel brooks-chart-panel" ref={fs.ref}>
-          <div className="panel-head">
-            <h2 className="panel-title">
-              <span className="title-glyph teal">▮</span>
-              {t('brooks:title', {
-                base: titleBase,
-                interval: t(INTERVALS.find((i) => i.v === interval)?.t ?? 'brooks:interval.1h'),
-              })}
-              {analysis ? t('brooks:titleScale', { k: analysis.options.swingK }) : ''}
-            </h2>
-            <div className="panel-head-tools">
-              <span className="brooks-note">{t('brooks:note')}</span>
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={askAiAnalysis}
-                disabled={!aiStatus.configured || !analysis}
-                title={aiStatus.configured ? t('brooks:ai.hintOk') : t('brooks:ai.hintNo')}
-              >
-                {t('brooks:ai.button')}
-              </button>
-              <FullscreenButton
-                on={fs.isFullscreen}
-                onClick={fs.toggle}
-                label={t('brooks:fullscreen')}
-              />
-              <button className="btn btn-ghost btn-sm" onClick={() => setReload((n) => n + 1)}>
-                {t('brooks:refresh')}
-              </button>
-            </div>
-          </div>
-          <div className="brooks-chart-hold">
-            <BrooksChart ref={chartRef} bars={bars} analysis={analysis} display={display} upColor={upColor} />
-            {loading && <div className="chart-mask">{t('brooks:loading', { symbol })}</div>}
-            {error && (
-              <div className="chart-mask error">
+        <BrooksChart
+          ref={chartRef}
+          bars={bars}
+          analysis={analysis}
+          display={display}
+          upColor={upColor}
+          frame={{
+            className: 'brooks-chart-frame',
+            symbol: titleBase,
+            interval: t(INTERVALS.find((i) => i.v === interval)?.t ?? 'brooks:interval.1h'),
+            head: (
+              <>
+                <h2 className="panel-title">
+                  <span className="title-glyph teal" />
+                  {t('brooks:title', {
+                    base: titleBase,
+                    interval: t(INTERVALS.find((i) => i.v === interval)?.t ?? 'brooks:interval.1h'),
+                  })}
+                  {analysis ? t('brooks:titleScale', { k: analysis.options.swingK }) : ''}
+                </h2>
+                <div className="panel-head-tools">
+                  <span className="brooks-note">{t('brooks:note')}</span>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={askAiAnalysis}
+                    disabled={!aiStatus.configured || !analysis}
+                    title={aiStatus.configured ? t('brooks:ai.hintOk') : t('brooks:ai.hintNo')}
+                  >
+                    <IconRobot />{t('brooks:ai.button')}
+                  </button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setReload((n) => n + 1)}>
+                    {t('brooks:refresh')}
+                  </button>
+                </div>
+              </>
+            ),
+            focusTitle: `${t('brooks:title', {
+              base: titleBase,
+              interval: t(INTERVALS.find((i) => i.v === interval)?.t ?? 'brooks:interval.1h'),
+            })}${analysis ? t('brooks:titleScale', { k: analysis.options.swingK }) : ''}`,
+            focusSubtitle: t('brooks:note'),
+            loading: loading ? t('brooks:loading', { symbol }) : undefined,
+            error: error ? (
+              <>
                 <span>{error}</span>
                 <button className="btn btn-ghost btn-sm" onClick={() => setReload((n) => n + 1)}>
                   {t('brooks:retry')}
                 </button>
-              </div>
-            )}
-          </div>
-        </section>
+              </>
+            ) : undefined,
+          }}
+        />
 
         <aside className="brooks-side">
           <section className="panel brooks-summary-panel">
             <div className="panel-head">
               <h3 className="panel-title">
-                <span className="title-glyph amber">◆</span>{t('brooks:summary.title')}
+                <span className="title-glyph amber" />{t('brooks:summary.title')}
               </h3>
             </div>
             {summary ? (
@@ -390,7 +397,7 @@ export default function BrooksPage(): JSX.Element {
           <section className="panel brooks-signals-panel">
             <div className="panel-head">
               <h3 className="panel-title">
-                <span className="title-glyph amber">◆</span>{t('brooks:signals.title')}
+                <span className="title-glyph amber" />{t('brooks:signals.title')}
               </h3>
               <div className="panel-head-tools brooks-filter">
                 {(['all', 'bull', 'bear'] as SignalFilter[]).map((f) => (

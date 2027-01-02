@@ -16,7 +16,7 @@ import { MembershipPlanSchema } from 'biance-vision-brooks'
 import type { MembershipFeatureAccess } from 'biance-vision-brooks'
 import { membershipDb, membershipError, type Executor } from './core.js'
 
-export type MembershipFeature = 'chat' | 'research' | 'translate'
+export type MembershipFeature = 'chat' | 'research' | 'translate' | 'opportunities'
 
 interface AccessRow {
   managed: boolean
@@ -86,6 +86,18 @@ export async function featureAccess(
   const row = await queryAccessRow(username, now, ex)
   if (!row) return denied('no_access')
   const chatDisabled = row.chat_policy?.disabled === true
+  // 交易机会登录即可用（2026-12-28 拍板）：不受会员纳管/授权状态限制，
+  // 仅被显式停用（账号停用/聊天策略停用）与纳管套餐显式关闭该功能挡下。
+  if (feature === 'opportunities') {
+    if (row.membership_disabled === true || chatDisabled) return denied('disabled')
+    if (row.managed && row.grant_id) {
+      const plan = MembershipPlanSchema.parse(row.config)
+      return plan.features[feature]
+        ? { allowed: true, source: 'membership', reason: null }
+        : denied('plan_feature')
+    }
+    return { allowed: true, source: 'legacy', reason: null }
+  }
   if (row.managed) {
     if (row.membership_disabled === true || chatDisabled) return denied('disabled')
     if (!row.grant_id) {

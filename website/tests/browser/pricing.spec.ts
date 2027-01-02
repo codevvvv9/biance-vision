@@ -45,6 +45,8 @@ for (const locale of ['zh', 'en'])
       })
     })
     await page.goto(`/${locale}/pricing`)
+    // T17 导航精简：会员套餐移出顶部导航（页面与路由保留，直达 URL 仍可用）
+    await expect(page.locator('.site-header .nav-links a[href$="/pricing"]')).toHaveCount(0)
     await expect(
       page.getByRole('heading', {
         name: locale === 'zh' ? '月付会员' : 'Monthly',

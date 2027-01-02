@@ -23,6 +23,9 @@ const BrooksPage = lazy(() => import('./pages/BrooksPage'))
 const MoversPage = lazy(() => import('./pages/MoversPage'))
 const ResearchPage = lazy(() => import('./research/ResearchPage'))
 const WorkbenchPage = lazy(() => import('./research/WorkbenchPage'))
+// T11：交易机会（登录后默认落地页）与事件合约，占位页由 T12/T13 替换
+const OpportunitiesPage = lazy(() => import('./opportunities/OpportunitiesPage'))
+const EventContractsPage = lazy(() => import('./opportunities/EventContractsPage'))
 // 悬浮 AI 助手懒加载：它经 RunBubble→MiniMarkdown 拉进 react-markdown/katex 全家桶，
 // 静态挂载会把 433KB 的 markdown chunk 拖进首屏关键路径；后台异步加载即可
 const AiAssistant = lazy(() => import('./ai/AiAssistant'))
@@ -89,6 +92,26 @@ function AuthedApp(): JSX.Element {
                 </ErrorBoundary>
               }
             />
+            <Route
+              path="/opportunities"
+              element={
+                <ErrorBoundary>
+                  <Suspense fallback={<PageFallback />}>
+                    <OpportunitiesPage />
+                  </Suspense>
+                </ErrorBoundary>
+              }
+            />
+            <Route
+              path="/event-contracts"
+              element={
+                <ErrorBoundary>
+                  <Suspense fallback={<PageFallback />}>
+                    <EventContractsPage />
+                  </Suspense>
+                </ErrorBoundary>
+              }
+            />
             {/* W3-S1：管理端已独立构建（admin.html → dist-admin，经 /admin 前缀托管），
                 用户端产物不再包含 admin 子应用；主域名 /admin 由 Caddy 与 user-api 物理隔离 */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
@@ -115,7 +138,6 @@ function Shell(): JSX.Element {
   return (
     <>
       <div className="bg-fx" aria-hidden>
-        <div className="bg-grid" />
         {user && !dev ? <AuroraBg /> : null}
         <div className="bg-glow glow-a" />
         <div className="bg-glow glow-b" />

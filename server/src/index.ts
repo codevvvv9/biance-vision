@@ -69,6 +69,7 @@ import {
 import { assertChatAllowed, initChatUsage, recordChatMessage } from './chatPolicy.js'
 import { runSlashCommand, runToolLoop } from './aiTools.js'
 import { INTERVALS, SYMBOL_RE, isStockSymbol } from 'biance-vision-brooks'
+import { createTicker } from 'biance-vision-brooks'
 import { getProvider } from './market/providers/registry.js'
 import { readCandles } from './market/read.js'
 
@@ -93,6 +94,8 @@ import { allowedOrigins } from './security/cors.js'
 const clientIp = clientIpOf
 import { registerAiAccessGuard } from './aiAccess.js'
 import { registerMarketRoutes } from './market/routes.js'
+import { registerOpportunityRoutes } from './opportunities/routes.js'
+import { listenForOpportunities, routeOpportunityTo } from './opportunities/notify.js'
 import { registerStructureAlertRoutes } from './structureAlerts/routes.js'
 import { listenForStructureAlerts } from './structureAlerts/live.js'
 import { findAlertOwner } from './structureAlerts/store.js'
@@ -230,7 +233,7 @@ stream.on((msg) => {
 })
 
 // 每秒向前端推送行情快照（订阅了 market 频道的客户端）
-setInterval(() => {
+const marketBroadcastTicker = createTicker(() => {
   if (clients.size === 0 || tickerCache.size === 0) return
   const ruleSymbols = getRules().filter((r) => r.enabled).map((r) => r.symbol)
   const tickers = topUsdtTickers(MARKET_LIMIT, ruleSymbols)
@@ -244,9 +247,10 @@ setInterval(() => {
     (s) => s.market,
   )
 }, 1000)
+marketBroadcastTicker.start()
 
 // 定期行情概览：低频（10 分钟）打一条市场全景，日志面板可直接看盘
-setInterval(() => {
+const marketOverviewTicker = createTicker(() => {
   if (tickerCache.size === 0) return
   const stats = marketStats()
   const byChange = [...topUsdtTickers(MARKET_LIMIT)].sort((a, b) => parseFloat(b.P) - parseFloat(a.P))
@@ -267,6 +271,7 @@ setInterval(() => {
     行情流: `${s.connected ? '已连接' : '断开'}（${s.streams} 个订阅 / 累计 ${s.messages} 条消息）`,
   }))
 }, 10 * 60 * 1000)
+marketOverviewTicker.start()
 
 // ---------------------------------------------------------------------------
 // Fastify
@@ -706,6 +711,7 @@ app.delete('/api/ai/memories', async (req) => {
 // ---- 行情数据基础（/api/market/*，只读；采集在 worker 进程，本进程仅入队） ----
 registerMarketRoutes(app, { requireSession })
 registerStructureAlertRoutes(app, requireSession)
+registerOpportunityRoutes(app, requireSession)
 
 // W3-S3：知识库路由与 multipart 上传已物理迁入 admin-api；
 // user-api 不注册任何 /api/admin/*（含 /api/admin/ai/*）——路由物理不存在，非门禁拦截。
@@ -869,8 +875,20 @@ if (isDbAvailable()) {
   app.addHook('onClose', stopStructureAlertForwarding)
 }
 
+// 机会实时：pg_notify('opportunity_event') → 取数 → 按 owner 转发到已有 /ws
+if (isDbAvailable()) {
+  const stopOpportunityForwarding = listenForOpportunities(async ({ opportunity, ownerId }) => {
+    await Promise.all([...clients].map(async ([ws, state]) => {
+      if (!routeOpportunityTo(state.alertOwnerId, ownerId)) return
+      if (await state.alertSessionAlive()) sendTo(ws, { type: 'opportunity', opportunity })
+      else ws.close(4001, 'unauthorized')
+    }))
+  })
+  app.addHook('onClose', stopOpportunityForwarding)
+}
+
 // 前端连接心跳：30s 一次 ping，无 pong 则断开
-setInterval(() => {
+const wsHeartbeatTicker = createTicker(() => {
   for (const [ws, state] of clients) {
     if (ws.isAlive === false) {
       log.warn('ws', '客户端心跳超时，已断开', kv({
@@ -889,6 +907,13 @@ setInterval(() => {
     }
   }
 }, 30000)
+wsHeartbeatTicker.start()
+// 进程退出清理：三个自调度 ticker 停排（fastify onClose 链）
+app.addHook('onClose', async () => {
+  marketBroadcastTicker.stop()
+  marketOverviewTicker.stop()
+  wsHeartbeatTicker.stop()
+})
 
 app
   .listen({ port: PORT, host: HOST })

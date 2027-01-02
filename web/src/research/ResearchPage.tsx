@@ -24,6 +24,7 @@ import { useResearchRun, sseConnLabel } from './useResearchRun'
 import { useResearchConversation } from './useResearchConversation'
 import { useAutoAnalysis } from './useAutoAnalysis'
 import { useResearchCandles } from './useResearchCandles'
+import { useTicker } from '../hooks/useTicker'
 import { currentLocale } from '../i18n'
 import { PositionConfirmCard } from './PositionConfirmCard'
 import { RunBubble } from './RunBubble'
@@ -34,6 +35,7 @@ import { UiModeSwitch } from './UiModeSwitch'
 import { Dropdown } from './Dropdown'
 import { Combobox } from './Combobox'
 import { useLayerFocus } from '../hooks/useLayerFocus'
+import { IconClose } from '../components/Icons'
 
 type Product = 'perp' | 'event' | 'teaching'
 type MarketType = 'spot' | 'usdm_perp'
@@ -280,17 +282,10 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 倒计时刷新（30s 一次重拉报价评估）
-  useEffect(() => {
-    const t = setInterval(() => void refreshLeft(), 30_000)
-    return () => clearInterval(t)
-  }, [refreshLeft])
-
-  // 顶栏新鲜度时钟（30s）
-  useEffect(() => {
-    const t = setInterval(() => setNowTick(Date.now()), 30_000)
-    return () => clearInterval(t)
-  }, [])
+  // 倒计时刷新（30s 一次重拉报价评估）+ 顶栏新鲜度时钟（30s）：useTicker 自调度，
+  // 卸载时 stop()（首次执行时机与旧 setInterval 等价：30s 后首跑）
+  useTicker(() => void refreshLeft(), 30_000)
+  useTicker(() => setNowTick(Date.now()), 30_000)
 
   // 顶栏交易对候选：库内已采集 ∪ provider 可交易 ∪ 注册表证券；失败回退静态兜底
   useEffect(() => {
@@ -636,30 +631,23 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
               ))}
             </div>
           )}
-          <div className="research-chart">
-            <div className="research-chart-head">
-              <strong>{symbol}</strong>
-              <span>{chartInterval} · {marketType === 'usdm_perp' ? t('research:main.marketPerp') : t('research:main.marketSpot')} · {t('research:main.closedOnly')}</span>
-              {chartLoading && <span className="muted">{t('research:main.loading')}</span>}
-              <span className="muted">{t('research:main.barsCount', { count: bars.length })}{chartAsOf !== null ? t('research:main.asOfFrozen') : ''}</span>
-            </div>
-            <div className="research-chart-body">
-              <BrooksChart
-                bars={bars}
-                analysis={chartAnalysis}
-                display={RESEARCH_DISPLAY}
-                upColor={upColor}
-                highlightTime={highlightTime}
-                levels={chartLevels}
-              />
-              {chartLoading && <div className="chart-mask">{t('research:main.loadKline', { symbol })}</div>}
-              {chartError !== '' && (
-                <div className="chart-mask error">
-                  <span>{chartError}</span>
-                </div>
-              )}
-            </div>
-          </div>
+          <BrooksChart
+            bars={bars}
+            analysis={chartAnalysis}
+            display={RESEARCH_DISPLAY}
+            upColor={upColor}
+            highlightTime={highlightTime}
+            levels={chartLevels}
+            frame={{
+              className: 'research-chart-frame',
+              symbol,
+              interval: `${chartInterval} · ${marketType === 'usdm_perp' ? t('research:main.marketPerp') : t('research:main.marketSpot')} · ${t('research:main.closedOnly')}`,
+              focusTitle: `${symbol} · ${chartInterval} · ${marketType === 'usdm_perp' ? t('research:main.marketPerp') : t('research:main.marketSpot')}`,
+              focusSubtitle: `${t('research:main.barsCount', { count: bars.length })}${chartAsOf !== null ? t('research:main.asOfFrozen') : ''}${chartAsOf !== null ? ` · ${t('research:main.chartFrozenAt', { time: new Date(chartAsOf).toLocaleString() })}` : ''}`,
+              loading: chartLoading ? t('research:main.loadKline', { symbol }) : undefined,
+              error: chartError !== '' ? <span>{chartError}</span> : undefined,
+            }}
+          />
           {activeRun?.snapshotId && (
             <p className="muted snapshot-line">
               {t('research:main.snapshotLine', { id: activeRun.snapshotId.slice(0, 8), rule: activeRun.ruleVersion ?? '-', config: activeRun.configVersion ?? '-', knowledge: activeRun.knowledgeVersion ? activeRun.knowledgeVersion.slice(0, 8) : t('research:main.noKnowledgeVersion') })}
@@ -751,7 +739,7 @@ function ResearchPageContent({ readOnly }: { readOnly: boolean }): JSX.Element {
           <div ref={toolsRef} tabIndex={-1} className="modal research-tools-modal" role="dialog" aria-modal="true" aria-label={t('research:main.toolsModalAria')} onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <h3>{t('research:main.toolsTitle')}</h3>
-              <button className="modal-close" aria-label={t('common:toast.close')} onClick={() => setToolsOpen(false)}>✕</button>
+              <button className="modal-close" aria-label={t('common:toast.close')} onClick={() => setToolsOpen(false)}><IconClose /></button>
             </div>
             <div className="modal-body">
               <div className="run-launcher">

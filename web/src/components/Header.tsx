@@ -1,6 +1,6 @@
 import mark from '@biance/brand/mark.svg'
 import { brand } from '@biance/brand/identity'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
@@ -9,25 +9,10 @@ import { useAi } from '../ai/AiContext'
 import { useResearchAccess } from '../membership/access'
 import { fmtPct, fmtPrice } from '../utils'
 import { currentLocale, websiteLocale } from '../i18n'
+import { useTicker } from '../hooks/useTicker'
+import { NAV_ITEMS, mainNavItems, type NavItem } from '../nav/registry'
 import LanguageSwitcher from './LanguageSwitcher'
 import NotificationButton from './NotificationButton'
-
-interface Tab {
-  to: string
-  labelKey: string
-  end?: boolean
-  /** 声明式可见性谓词（OCP：按属性控显的 tab 注册自己的谓词，渲染逻辑通用）；
-   * 不注册（缺省）对所有登录用户可见。返回 false 时数据未到也不渲染（先隐藏后出现）。 */
-  visible?: (researchAccess: { allowed: boolean }) => boolean
-}
-
-const TABS: Tab[] = [
-  { to: '/dashboard', labelKey: 'nav.overview', end: true },
-  { to: '/alerts', labelKey: 'nav.alerts' },
-  { to: '/brooks', labelKey: 'nav.priceAction' },
-  // 研究终端为会员能力（docs/specs/membership.md）：仅当前有效套餐 research 特性可用时显示入口
-  { to: '/research', labelKey: 'nav.research', visible: (a) => a.allowed },
-]
 
 const QUICK = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT']
 
@@ -96,6 +81,15 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   offline: 'status.offline',
 }
 
+function ResearchIcon(): JSX.Element {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="11" cy="11" r="6" />
+      <path d="m20 20-4.8-4.8" />
+    </svg>
+  )
+}
+
 function LogoutIcon(): JSX.Element {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -112,15 +106,23 @@ export default function Header(): JSX.Element {
   const { user, logout } = useAuth()
   const researchAccess = useResearchAccess()
   const navigate = useNavigate()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const navEntries = useMemo(() => mainNavItems(researchAccess), [researchAccess])
   const [now, setNow] = useState<Date>(() => new Date())
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const [navMoreOpen, setNavMoreOpen] = useState(false)
+  const navMoreRef = useRef<HTMLDivElement | null>(null)
+  // 折叠测量：放得下几个 tab 就显示几个，其余收进下拉（按钮用首个被收起的标签名）
+  const headerRef = useRef<HTMLElement | null>(null)
+  const brandRef = useRef<HTMLDivElement | null>(null)
+  const rightRef = useRef<HTMLDivElement | null>(null)
+  const navItemRefs = useRef<(HTMLAnchorElement | null)[]>([])
+  const navItemWidths = useRef<Map<string, number>>(new Map())
+  const [fitCount, setFitCount] = useState<number>(Number.POSITIVE_INFINITY)
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(id)
-  }, [])
+  // 顶栏时钟（每秒）：useTicker 自调度，卸载即 stop()
+  useTicker(() => setNow(new Date()), 1000)
 
   // 下拉菜单：点击外部 / Escape 关闭
   useEffect(() => {
@@ -139,11 +141,82 @@ export default function Header(): JSX.Element {
     }
   }, [menuOpen])
 
+  // 导航折叠下拉：与用户菜单同款交互（点击外部 / Escape 关闭）
+  useEffect(() => {
+    if (!navMoreOpen) return undefined
+    const onDoc = (e: MouseEvent): void => {
+      if (!navMoreRef.current?.contains(e.target as Node)) setNavMoreOpen(false)
+    }
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setNavMoreOpen(false)
+    }
+    document.addEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDoc)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [navMoreOpen])
+
+  // 折叠测量：宽度缓存只取自然宽（offsetWidth>0 时采样），隐藏项不污染缓存
+  const measureNav = (): void => {
+    const header = headerRef.current
+    if (!header) return
+    navEntries.forEach((item, i) => {
+      const el = navItemRefs.current[i]
+      if (el && el.offsetWidth > 0) navItemWidths.current.set(item.id, el.offsetWidth)
+    })
+    const brand = brandRef.current?.offsetWidth ?? 0
+    const right = rightRef.current?.offsetWidth ?? 0
+    const avail = header.clientWidth - brand - right - 96 // flex gap + 滚动条往返滞回余量
+    const MORE_W = 96 // 折叠按钮（首个隐藏标签名 + caret）估宽
+    const total = navEntries.length
+    let acc = 0
+    let fit = 0
+    for (let i = 0; i < total; i += 1) {
+      const w = navItemWidths.current.get(navEntries[i].id) ?? 0
+      const reserve = i < total - 1 ? MORE_W : 0 // 还有剩余项就需要按钮
+      if (acc + w + reserve <= avail) {
+        acc += w
+        fit = i + 1
+      } else {
+        break
+      }
+    }
+    // 一项都放不下也至少保住第一项（按钮贴邻，header ≤980 有横向滚动兜底）
+    setFitCount(Math.max(fit, total > 0 ? 1 : 0))
+  }
+  useLayoutEffect(() => {
+    measureNav()
+    const header = headerRef.current
+    if (!header) return undefined
+    const ro = new ResizeObserver(() => measureNav())
+    ro.observe(header)
+    window.addEventListener('resize', measureNav)
+    void document.fonts?.ready.then(() => measureNav())
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measureNav)
+    }
+  })
+
+  // 官网外链：官网独立部署于线上域名（2026-12-29 用户拍板），按语言指向对应路径
+  const websiteHref = `https://duckstrat.com/${websiteLocale()}`
+
+  // 折叠结果：fitCount 之前的内联显示，之后的进下拉（按钮文字 = 首个被收起的标签名）
+  const visibleCount = Math.min(fitCount, navEntries.length)
+  const overflowItems = navEntries.slice(visibleCount)
+  const i18nLang = i18n.language
+  useEffect(() => {
+    measureNav()
+    // 语言切换后标签宽度变化，需要重测（measureNav 闭包取当前 navEntries）
+  }, [i18nLang])
+
   const statusLabel = STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status
 
   return (
-    <header className="header">
-      <div className="brand">
+      <header className="header" ref={headerRef}>
+        <div className="brand" ref={brandRef}>
         <Logo />
         <div className="brand-text">
           <span className="brand-name">{brand.name}</span>
@@ -151,16 +224,69 @@ export default function Header(): JSX.Element {
         </div>
       </div>
 
-      <nav className="nav">
-        {TABS.filter((tab) => !tab.visible || tab.visible(researchAccess)).map((tab) => (
-          <NavLink key={tab.to} to={tab.to} end={tab.end} className={({ isActive }) => (isActive ? 'on' : '')}>
-            {t(tab.labelKey)}
-          </NavLink>
-        ))}
-        <a href={`/${websiteLocale()}`}>{t('research:wb.websiteLink')}</a>
+      {/* 主导航：放得下几个显示几个（registry 顺序即重要度），放不下的收进下拉；
+          下拉按钮文字直接用首个被收起的功能名，单一数据源 web/src/nav/registry.ts */}
+      <nav className="nav" ref={navMoreRef}>
+        {navEntries.map((item: NavItem, index: number) => {
+          const cut = index >= visibleCount
+          const cls = `nav-item${cut ? ' nav-cut' : ''}`
+          return item.external ? (
+            <a
+              key={item.id}
+              ref={(el) => { navItemRefs.current[index] = el }}
+              className={cls}
+              href={websiteHref}
+            >
+              {t(item.labelKey)}
+            </a>
+          ) : (
+            <NavLink
+              key={item.id}
+              ref={(el) => { navItemRefs.current[index] = el }}
+              to={item.to}
+              end={item.id === 'dashboard'}
+              className={({ isActive }) => `${cls}${isActive ? ' on' : ''}`}
+            >
+              {t(item.labelKey)}
+            </NavLink>
+          )
+        })}
+        {overflowItems.length > 0 && (
+          <div className={`nav-more ${navMoreOpen ? 'open' : ''}`}>
+            <button
+              className="nav-more-btn"
+              aria-haspopup="menu"
+              aria-expanded={navMoreOpen}
+              onClick={() => setNavMoreOpen((v) => !v)}
+            >
+              {t(overflowItems[0].labelKey)}
+              <span className="nav-more-caret" aria-hidden="true" />
+            </button>
+            <div className="nav-more-panel" role="menu">
+              {overflowItems.map((item: NavItem) =>
+                item.external ? (
+                  <a key={item.id} className="menu-item" role="menuitem" href={websiteHref} onClick={() => setNavMoreOpen(false)}>
+                    {t(item.labelKey)}
+                  </a>
+                ) : (
+                  <NavLink
+                    key={item.id}
+                    to={item.to}
+                    end={item.id === 'dashboard'}
+                    className={({ isActive }) => `menu-item${isActive ? ' on' : ''}`}
+                    role="menuitem"
+                    onClick={() => setNavMoreOpen(false)}
+                  >
+                    {t(item.labelKey)}
+                  </NavLink>
+                ),
+              )}
+            </div>
+          </div>
+        )}
       </nav>
 
-      <div className="header-right">
+      <div className="header-right" ref={rightRef}>
         <div className="quick-quotes">
           {QUICK.map((s) => (
             <QuickQuote key={s} symbol={s} />
@@ -209,6 +335,21 @@ export default function Header(): JSX.Element {
             </button>
             {menuOpen && (
               <div className="user-menu-panel" role="menu">
+                {/* 研究终端不在主导航（终端导航决策），入口收敛到用户菜单；会员能力，未开通不显示 */}
+                {NAV_ITEMS.filter((item) => item.id === 'research' && item.visible!(researchAccess)).map((item) => (
+                  <button
+                    key={item.id}
+                    className="menu-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      navigate(item.to)
+                    }}
+                  >
+                    <ResearchIcon />
+                    <span>{t(item.labelKey)}</span>
+                  </button>
+                ))}
                 {/* 管理入口已随 admin 域名隔离全部移入 admin.duckstrat.com 独立域名（主域名 /admin 双层 404） */}
                 {ai.status.configured && (
                   <button

@@ -1,22 +1,24 @@
 import { randomUUID } from 'node:crypto'
 import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm'
-import { INTERVAL_MS, STRUCTURE_ALERT_MIN_BARS, STRUCTURE_ALERT_WINDOW, toStructureAlertInput } from 'biance-vision-brooks'
+import { createTicker, INTERVAL_MS, STRUCTURE_ALERT_WINDOW, toStructureAlertInput } from 'biance-vision-brooks'
 import type { StructureAlertInterval, StructureAlertSwingK } from 'biance-vision-brooks'
 import { kv, log } from '../logger.js'
 import { requireDb } from '../market/common.js'
+import { latestClosedOpen } from '../market/closedFrame.js'
 import { readCandles } from '../market/read.js'
+import { gapRepairRange, RECENT_BARS, runSeriesSweep, seriesNeedsEvaluation } from '../market/sweep.js'
+import type { SweepIngest, SweepRepair } from '../market/sweep.js'
 import { seriesKeyText } from '../market/watchlist.js'
 import type { SeriesKey } from '../market/watchlist.js'
-import { evaluateAlertFrame, latestClosedOpen, LIVE_WINDOW_MS, matchAlertFrame } from './evaluate.js'
+import { evaluateAlertFrame, matchAlertFrame, LIVE_WINDOW_MS } from './evaluate.js'
 import { deliveries, events, periods, rules, settings } from './models.js'
 import { ALERT_CHANNEL } from './store.js'
 import { processAlertDeliveries } from './webhook.js'
 
 export type AlertSeries = SeriesKey & { interval: StructureAlertInterval }
-type Ingest = (series: SeriesKey) => Promise<void>
-type Repair = (series: SeriesKey, from: number, through: number) => Promise<void>
+type Ingest = SweepIngest
+type Repair = SweepRepair
 type FrameEvaluator = typeof evaluateAlertFrame
-const RECENT_BARS = 5
 
 export async function evaluateSeries(series: AlertSeries, now: number, ingest: Ingest, repair?: Repair, frameEvaluator: FrameEvaluator = evaluateAlertFrame) {
   const intervalMs = INTERVAL_MS[series.interval]
@@ -112,16 +114,11 @@ export async function evaluateSeries(series: AlertSeries, now: number, ingest: I
     }
   })
   if (repair) {
-    const closed = new Set(candles.filter((row) => row.isClosed).map((row) => row.openTime))
-    const missing = new Set<number>()
-    for (const { openTime, result } of frames.values()) {
-      if (result.status !== 'waiting_gap' || openTime < latest - RECENT_BARS * intervalMs) continue
-      const from = Math.max(candles[0]?.openTime ?? openTime, openTime - (STRUCTURE_ALERT_MIN_BARS - 1) * intervalMs)
-      for (let time = from; time <= openTime; time += intervalMs) {
-        if (!closed.has(time)) missing.add(time)
-      }
-    }
-    if (missing.size > 0) await repair(series, Math.min(...missing), Math.max(...missing))
+    const range = gapRepairRange(
+      [...frames.values()].map(({ openTime, result }) => ({ openTime, status: result.status })),
+      candles, latest, intervalMs,
+    )
+    if (range) await repair(series, range.from, range.through)
   }
 }
 
@@ -138,24 +135,13 @@ export async function sweepStructureAlerts(ingest: Ingest, now = Date.now(), rep
   const pending = new Map<string, AlertSeries>()
   for (const { symbol, marketType, interval, openTime, status } of targets) {
     const series: AlertSeries = { symbol, marketType, interval, priceType: 'trade' }
-    if (status !== 'monitoring' || openTime === null || openTime < latestClosedOpen(now, INTERVAL_MS[interval])) {
-      pending.set(seriesKeyText(series), series)
-    }
+    if (seriesNeedsEvaluation(series, openTime, status, now)) pending.set(seriesKeyText(series), series)
   }
-  // Keep Binance requests bounded when several intervals close at the same time.
-  const batch = [...pending.values()]
-  for (let i = 0; i < batch.length; i += 4) {
-    await Promise.all(batch.slice(i, i + 4).map(async (series) => {
-      try {
-        await evaluateSeries(series, now, ingest, repair)
-      } catch (error) {
-        log.warn('structure-alerts', '序列评估失败', kv({ 序列: seriesKeyText(series), 错误: (error as Error).message }))
-      }
-    }))
-  }
+  await runSeriesSweep([...pending.values()], (series) => evaluateSeries(series, now, ingest, repair),
+    (series, error) => log.warn('structure-alerts', '序列评估失败', kv({ 序列: seriesKeyText(series), 错误: (error as Error).message })))
 }
 
-export function startStructureAlertWorker(ingest: Ingest, repair: Repair): () => void {
+export function startStructureAlertWorker(ingest: Ingest, repair: Repair): () => Promise<void> {
   let evaluating = false
   let delivering = false
   const ticks = () => {
@@ -172,7 +158,12 @@ export function startStructureAlertWorker(ingest: Ingest, repair: Repair): () =>
         .finally(() => { delivering = false })
     }
   }
-  const timer = setInterval(ticks, 10_000)
-  ticks()
-  return () => clearInterval(timer)
+  // 全项目禁 setInterval（方案 §3.7）：跑完一轮再排下一轮；stop() 后不再有新的一轮
+  const ticker = createTicker(ticks, 10_000, { immediate: true, onError: () => log.warn('structure-alerts', '扫描失败，下轮重试') })
+  ticker.start()
+  return async () => {
+    ticker.stop()
+    // 优雅退出：等在跑的一轮结束（调用方可 await 返回的 Promise）
+    while (evaluating || delivering) await new Promise((resolve) => setTimeout(resolve, 50))
+  }
 }
